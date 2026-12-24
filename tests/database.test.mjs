@@ -25,8 +25,9 @@ const denied = (r, what) => assert.ok(r.error || r.data?.length === 0, `${what} 
 
 test("a visitor can't read private tables or private columns", async () => {
   for (const t of ["profiles", "leads", "lead_events", "audit_log", "rate_limits"]) denied(await anon().from(t).select("*"), t);
-  denied(await anon().from("site_settings").select("lead_email"), "lead_email");
-  denied(await anon().from("testimonials").select("permission_file"), "permission_file");
+  // These must fail outright: an empty list would only mean there is nothing to leak yet.
+  for (const [t, column] of [["site_settings", "lead_email"], ["testimonials", "permission_file"], ["resources", "file_path"], ["team_members", "updated_by"]])
+    assert.equal((await anon().from(t).select(column)).error?.code, "42501", `${t}.${column}`);
   denied(await anon().from("pricing_items").select("id, name").neq("status", "published"), "draft prices");
 });
 

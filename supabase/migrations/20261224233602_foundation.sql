@@ -1,6 +1,11 @@
 -- Apricot Tally: tables, publishing rules and access rules.
 -- Every rule that matters is enforced here, so a mistake in the admin screens can't bypass it.
 
+-- Some hosted projects open every new table to visitors. Turn that off, so only the grants below apply.
+alter default privileges in schema public revoke all on tables from anon, authenticated, service_role;
+alter default privileges in schema public revoke all on sequences from anon, authenticated, service_role;
+alter default privileges in schema public revoke all on functions from anon, authenticated, service_role;
+
 create schema private;
 grant usage on schema private to anon, authenticated, service_role;
 
