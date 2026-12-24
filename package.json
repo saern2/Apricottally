@@ -1,0 +1,43 @@
+{
+  "name": "apricot-tally",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset --local",
+    "create-owner": "node --env-file=.env.local scripts/create-owner.mjs",
+    "test:db": "node --env-file=.env.local --test tests/database.test.mjs",
+    "test:e2e": "playwright test --trace off"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.121.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.63.0",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "otpauth": "^9.6.0",
+    "playwright-core": "^1.63.0",
+    "supabase": "^3.8.0",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5"
+  },
+  "description": "Website and admin panel for Apricot Tally"
+}

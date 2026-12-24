@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apricot Tally homepage design</title>
+<meta name="claude:search" content="Homepage design preview for Apricot Tally, a trust account bookkeeping service for residential property managers. A dusk 3D scene of apartments standing on an open ledger, a working sample report, a five-question self-check, a price calculator, process, security, questions and a booking form that does not send.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--navy:#14243D;--deep:#0E1B30;--ap:#F2994A;--mist:#EDF1F7;--ink:#14243D;--soft:#4A5870;--line:#CFD7E3;--h:"Familjen Grotesk","Public Sans",sans-serif}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:90px;scroll-behavior:smooth}
+body{margin:0;background:#fff;color:var(--ink);font:17px/1.6 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,dl,dd{margin:0}h1,h2,h3{font-family:var(--h);font-weight:600;line-height:1.06;text-wrap:balance;letter-spacing:-.012em}
+h1{font-size:clamp(40px,5.3vw,76px)}h2{font-size:clamp(32px,3.9vw,54px)}h3{font-size:clamp(22px,1.9vw,27px)}
+img{display:block;max-width:100%;height:auto}a{color:inherit}
+.in{width:min(1280px,100% - 2*max(20px,4vw));margin-inline:auto}
+.pad{padding-block:clamp(80px,10.5vw,164px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:12px 26px;border-radius:6px;border:0;background:var(--ap);color:var(--navy);font:700 17px/1.2 "Public Sans",sans-serif;text-decoration:none;text-align:center;cursor:pointer;transition:background .15s}
+.btn:hover{background:#ffb068}.btn.sm{min-height:46px;padding:10px 20px;font-size:16px}
+.lnk{font-weight:600;text-underline-offset:6px;text-decoration-thickness:2px;text-decoration-color:var(--ap);display:inline-flex;min-height:44px;align-items:center}
+:focus-visible{outline:3px solid var(--ap);outline-offset:3px}
+.skip{position:absolute;left:-999px}.skip:focus{left:16px;top:12px;z-index:30;background:#fff;color:var(--navy);padding:12px 18px}
+/* header */
+header{position:fixed;inset:0 0 auto;z-index:20;color:#fff;transition:background .2s}
+header.on{background:var(--navy)}
+header .in{display:flex;align-items:center;gap:32px;height:82px}
+.logo{display:flex;align-items:center;gap:12px;font:700 25px/1 var(--h);text-decoration:none;margin-right:auto;white-space:nowrap}
+header nav{display:flex;gap:30px}header nav a{text-decoration:none;font-weight:500;font-size:16px;padding:12px 0}header nav a:hover{text-decoration:underline;text-decoration-color:var(--ap);text-decoration-thickness:2px;text-underline-offset:8px}
+#menu{display:none}
+/* hero */
+.hero{position:relative;color:#fff;background:var(--deep);min-height:min(100svh,940px);display:flex;align-items:center;overflow:hidden}
+.hero picture,.hero picture img{position:absolute;inset:0;width:100%;height:100%}.hero img{object-fit:cover;object-position:100% 60%;animation:set 1.8s cubic-bezier(.2,.7,.2,1) both}
+@keyframes set{from{transform:scale(1.05)}}
+.hero::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(14,27,48,.95),rgba(14,27,48,.84) 34%,transparent 58%),linear-gradient(rgba(14,27,48,.5),transparent 130px)}
+.hero .in{position:relative;z-index:1;padding:120px 0 70px}.hero .say{max-width:570px}
+.hero p{font-size:clamp(18px,1.45vw,21px);line-height:1.5;margin:24px 0 32px;max-width:33em}
+.acts{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:center}.hero small{display:block;font-size:16px;margin-top:18px}
+/* paths */
+.paths{display:grid;grid-template-columns:1fr 1fr}
+.paths a{display:block;text-decoration:none;padding:clamp(32px,4.2vw,62px) max(20px,4vw)}
+.paths a:first-child{background:var(--ap);padding-left:max(20px,4vw,calc((100vw - 1280px)/2))}.paths a:last-child{background:var(--navy);color:#fff;padding-right:max(20px,4vw,calc((100vw - 1280px)/2))}
+.paths h2{font-size:clamp(26px,2.6vw,38px)}.paths p{margin:12px 0 14px;max-width:34em}.paths span{font-weight:700;text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
+/* proof */
+.proof{overflow:clip}.proof .in{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1fr);gap:clamp(40px,7vw,110px);align-items:center}
+.proof p{margin-top:22px;max-width:34em}.proof ul{padding:0;list-style:none;margin-top:28px}.proof li{padding:14px 0;border-top:1px solid var(--line)}.proof li b{display:block}
+.sheet{position:relative}.sheet::before{content:"";position:absolute;width:62%;aspect-ratio:1;border-radius:50%;background:var(--ap);right:-9%;top:-11%}
+.paper{position:relative;background:#fff;box-shadow:0 30px 70px -20px rgba(14,27,48,.42),0 2px 6px rgba(14,27,48,.12);padding:clamp(22px,3vw,44px);font-variant-numeric:tabular-nums}
+.paper h3{padding-bottom:4px}.paper .meta{font-size:15px;color:var(--soft);margin:0 0 14px}
+.r{display:flex;justify-content:space-between;gap:16px;padding:8px 0}.r span:last-child{flex:none}.r.t{font-weight:700;border-top:1.5px solid var(--navy)}.r.t span:last-child{border-bottom:4px double var(--navy)}.gp{border-top:1px solid var(--line);margin-top:12px;padding-top:12px}
+.res{margin:22px 0 0;background:var(--navy);color:#fff;padding:18px 20px;display:flex;justify-content:space-between;align-items:center;gap:16px;transition:background .3s}.res strong{font:700 32px/1 var(--h);color:var(--ap);flex:none}.res span{font-size:16px;line-height:1.4}
+.fix{margin-top:14px;width:100%;background:none;border:1.5px solid var(--navy);color:var(--navy)}.fix:hover{background:var(--mist)}
+.score{background:var(--navy);color:#fff}.score .in{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr);gap:clamp(36px,6vw,100px)}.score .in>div>p{margin-top:18px;color:#D5DEEC}.out{margin-top:32px;border-top:3px solid var(--ap);padding-top:22px}.out strong{font:700 clamp(28px,2.8vw,40px)/1.1 var(--h)}.out p{margin:12px 0 22px;color:#D5DEEC;min-height:5em}
+fieldset{border:0;border-bottom:1px solid #3A4C6B;margin:0;padding:0 0 20px;margin-bottom:20px}legend{font:600 20px/1.35 var(--h);padding:0 0 12px}.ch{display:flex;flex-wrap:wrap;gap:10px}.ch label{position:relative;cursor:pointer}.ch input{position:absolute;opacity:0;inset:0}.ch span{display:grid;place-items:center;min-height:46px;padding:8px 22px;border:1.5px solid #8294B3;border-radius:6px;font-weight:600;font-size:16px}.ch :checked+span{background:var(--ap);border-color:var(--ap);color:var(--navy)}.ch :focus-visible+span{outline:3px solid #fff;outline-offset:2px}
+/* people */
+.ppl{background:var(--mist)}.ppl .top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px clamp(32px,6vw,100px);align-items:end}.ppl .top p{font-size:19px;color:var(--soft);max-width:32em}
+.stage{position:relative;margin:clamp(36px,4.5vw,64px) 0 0;padding-bottom:44px}
+.photo{position:relative;background:var(--navy);height:clamp(400px,42vw,560px);overflow:hidden}.photo svg{position:absolute;inset:0;width:100%;height:100%}
+.ph{position:absolute;left:24px;top:24px;max-width:290px;background:#fff;padding:14px 18px;font-size:16px;line-height:1.45;border-left:5px solid var(--ap)}.ph b{display:block}
+.slips{position:absolute;right:clamp(20px,3vw,44px);bottom:0;width:min(330px,40%);display:grid;gap:12px;list-style:none;padding:0}
+.slips li{background:#fff;padding:16px 20px;box-shadow:0 20px 44px -16px rgba(14,27,48,.55);line-height:1.4}.slips b{display:block;font:600 20px/1.25 var(--h)}.slips span{color:var(--soft);font-size:16px;font-variant-numeric:tabular-nums}.slips li:last-child{background:var(--ap)}.slips li:last-child span{color:var(--navy)}
+.why{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(24px,3vw,44px);list-style:none;padding:0;margin:clamp(40px,4.5vw,64px) 0 0;counter-reset:w}.why li{counter-increment:w;border-top:2px solid var(--navy);padding-top:18px}.why li::before{content:counter(w);font:700 44px/1 var(--h);display:block;margin-bottom:18px}.why p{margin-top:10px;color:var(--soft)}
+@media(max-width:1020px){.why{grid-template-columns:1fr 1fr}.stage{padding:0}.slips{position:relative;right:auto;width:auto;margin:-48px 14px 0;grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:820px){.ppl .top{grid-template-columns:minmax(0,1fr)}.photo{height:430px}.ph{left:14px;top:14px;right:14px;max-width:none}.photo svg{top:104px;height:calc(100% - 104px)}.slips{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.why{grid-template-columns:minmax(0,1fr)}}
+/* services */
+.serv{background:var(--mist)}.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:20px 40px;margin-bottom:clamp(32px,4vw,56px)}.head h2{max-width:16em}
+.cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+.card{background:#fff;display:flex;flex-direction:column}.card .im{overflow:hidden}.card img{width:100%;aspect-ratio:1/1.02;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}.card:hover img{transform:scale(1.035)}
+.card div:last-child{padding:28px 28px 26px;display:flex;flex-direction:column;flex:1}.card p{margin:12px 0 18px;color:var(--soft)}.card b{margin-top:auto;padding-top:16px;border-top:1px solid var(--line);font-weight:600}
+/* process */
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:clamp(40px,5vw,72px) 0 0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;border-top:3px solid var(--navy);padding:0 26px 0 0;position:relative}.steps li::before{content:counter(s);display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:var(--ap);font:700 21px/1 var(--h);margin:-25px 0 24px}
+.steps p{margin-top:12px;color:var(--soft)}.steps i{font-style:normal;font-weight:600;display:block;margin-top:14px}
+/* price */
+.price{background:var(--navy);color:#fff}.price .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(40px,6vw,96px);align-items:center}
+.price p{margin-top:20px;color:#D5DEEC;max-width:34em}.price dl{margin-top:30px}.price dl div{display:flex;justify-content:space-between;gap:20px;padding:14px 0;border-top:1px solid #3A4C6B}.price dd{font-weight:700;text-align:right}
+.calc{background:#fff;color:var(--ink);padding:clamp(26px,3.4vw,52px)}.calc label{font-weight:600;display:flex;justify-content:space-between;align-items:baseline}.calc output{font:700 34px/1 var(--h)}
+input[type=range]{appearance:none;width:100%;height:44px;background:none;margin:10px 0 4px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--ap) var(--p,40%),var(--line) var(--p,40%))}input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--line)}input[type=range]::-moz-range-progress{height:8px;border-radius:4px;background:var(--ap)}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:30px;height:30px;border-radius:50%;background:var(--navy);border:4px solid #fff;box-shadow:0 2px 8px rgba(14,27,48,.5);margin-top:-11px}input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--navy);border:4px solid #fff}
+.sum{font:700 clamp(36px,4.3vw,58px)/1.05 var(--h);margin-top:22px;font-variant-numeric:tabular-nums}.calc p{color:var(--soft);margin:12px 0 24px}
+/* security */
+.sec{background:#101D33;color:#fff;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}.sec img{width:100%;height:100%;object-fit:cover;min-height:420px}
+.sec>div{padding:clamp(56px,8vw,130px) max(20px,4vw,calc((100vw - 1280px)/2)) clamp(56px,8vw,130px) clamp(28px,5vw,80px);align-self:center}.sec>div>p{margin-top:20px;font-size:19px;color:#D5DEEC;max-width:32em}.sec .two{display:grid;grid-template-columns:1fr 1fr;gap:32px;margin-top:36px}.sec h3{padding-bottom:12px;border-bottom:3px solid var(--ap)}.sec .two div+div h3{border-color:#5F7396}.sec ul{list-style:none;padding:0}.sec li{padding:11px 0;border-bottom:1px solid #2F4160}
+/* faq */
+.faq .in{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1fr);gap:clamp(32px,6vw,100px)}details{border-top:1px solid var(--line)}details:last-child{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;list-style:none;padding:20px 44px 20px 0;font:600 21px/1.3 var(--h);position:relative}summary::-webkit-details-marker{display:none}summary::after{content:"";position:absolute;right:6px;top:27px;width:11px;height:11px;border:solid var(--navy);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);transition:transform .2s}details[open] summary::after{transform:translateY(5px) rotate(225deg)}details p{padding:0 44px 24px 0;color:var(--soft)}
+/* book */
+.book{position:relative;background:var(--ap);overflow:hidden}.book .in{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.95fr);gap:clamp(36px,6vw,100px);align-items:center}.book p{margin-top:20px;font-size:19px;max-width:30em}
+form{background:#fff;padding:clamp(24px,3vw,46px);display:grid;grid-template-columns:1fr 1fr;gap:18px}form>*{grid-column:1/-1}form .h{grid-column:auto}form label{font-weight:600;font-size:16px;display:block}
+form input,form select{width:100%;min-height:52px;margin-top:6px;border:1.5px solid #77869E;border-radius:6px;padding:10px 14px;font:16px "Public Sans",sans-serif;color:var(--ink);background:#fff}form p.n{font-size:15px;margin:0;color:var(--soft)}
+.err{color:#A3200F;font-size:15px;font-weight:500}[aria-invalid=true]{border-color:#A3200F!important}
+footer{background:var(--deep);color:#C6D1E2;padding:64px 0 110px;font-size:16px}footer .in{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:36px}footer .logo{color:#fff;margin-bottom:16px}footer ul{list-style:none;padding:0}footer li{padding:5px 0}footer h3{font-size:19px;color:#fff;margin-bottom:10px}
+.pre{position:fixed;left:0;right:0;bottom:0;z-index:19;background:#fff;border-top:1px solid var(--line);font-size:14px;line-height:1.4;padding:9px 20px;text-align:center}
+@media(max-width:1020px){#menu{display:inline-flex}header .in{gap:12px;height:70px}header nav{display:none;position:absolute;top:70px;left:0;right:0;background:var(--navy);flex-direction:column;gap:0;padding:8px 20px 20px}header nav.open{display:flex}header nav a{padding:14px 0;}
+#menu{align-items:center;background:none;border:1.5px solid #fff;color:#fff;border-radius:6px;min-height:46px;padding:0 16px;font:600 16px "Public Sans"}.steps{grid-template-columns:1fr 1fr;row-gap:56px}.cards{grid-template-columns:1fr 1fr}.sec .two{grid-template-columns:1fr}}
+@media(max-width:820px){.hero{align-items:flex-start;min-height:0;aspect-ratio:auto;display:block}.hero picture{position:static;display:block}.hero picture img{position:static;height:auto;margin-top:-30vw}.hero::after{background:linear-gradient(rgba(14,27,48,.95),rgba(14,27,48,0) 90px)}.hero .in{padding:104px 0 0}.hero{background:#0c1a33}
+.proof .in,.score .in,.price .in,.sec,.faq .in,.book .in,.cards,.paths{grid-template-columns:minmax(0,1fr)}.sec>div{padding:56px 20px}.sheet::before{right:-14%}footer .in{grid-template-columns:1fr 1fr}footer .in>div:first-child{grid-column:1/-1}}
+@media(min-width:821px) and (max-width:1240px){.hero .say{max-width:43vw}.hero::after{background:linear-gradient(90deg,rgba(14,27,48,.96),rgba(14,27,48,.88) 42%,transparent 68%),linear-gradient(rgba(14,27,48,.5),transparent 130px)}}
+@media(max-width:820px){.sheet{margin-top:44px}.sheet::before{top:-44px}.hero picture img{mask-image:linear-gradient(transparent,#000 34%)}
+.score .in{gap:0}.score .in>div:first-child{display:contents}.score .in h2,.score .in>div>p{order:0}#qs{order:1;margin-top:34px}.out{order:2;margin-top:12px}.out p{min-height:0}}
+@media(max-width:560px){header .btn{display:none}.steps{grid-template-columns:1fr}form .h{grid-column:1/-1}.hero .btn{width:100%}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
+</style></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<header id="hd"><div class="in"><a class="logo" href="#top"><svg width="38" height="33" viewBox="0 0 34 30" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M6 4v22M13 4v22M20 4v22M27 4v22"/><path d="M2 22 32 8" stroke="#F2994A"/></svg>Apricot Tally</a>
+<nav id="nav" aria-label="Main"><a href="#services">Services</a><a href="#process">How it works</a><a href="#pricing">Pricing</a><a href="#security">Security</a><a href="#questions">Questions</a></nav>
+<a class="btn sm" href="#book">Book a health check</a><button id="menu" type="button" aria-expanded="false" aria-controls="nav">Menu</button></div></header>
+<main id="main">
+<section class="hero" id="top"><div class="in"><div class="say"><h1>Know whose money is in your trust account, to the dollar.</h1><p>Every month we check your bank, your books and every owner’s balance against each other. Your broker gets one clear report to review and sign.</p>
+<div class="acts"><a class="btn" href="#book">Book a trust account health check</a><a class="lnk" href="#sample">See how money goes missing</a></div><small>From $400. It comes off your first month if you stay with us.</small></div></div>
+<picture><source media="(max-width:820px)" srcset="img/hero-tall.webp"><img src="img/hero-wide.webp" width="2560" height="1440" fetchpriority="high" alt="Apartment buildings and houses with lit windows standing on the pages of an open trust account ledger at dusk"></picture></section>
+
+<section class="paths" aria-label="Where to start"><a href="#check"><h2>My books look fine. I want to be sure.</h2><p>We check one trust account and show you, in writing, what adds up and what doesn’t.</p><span>See the health check</span></a><a href="#rescue"><h2>I’m months behind. I need to catch up.</h2><p>We find the last month that was right, then fix each month after it until you’re current.</p><span>See Back-books Rescue</span></a></section>
+
+<section class="proof pad" id="sample"><div class="in"><div><h2>Your bank balance can be right while your books are wrong</h2><p>A tenant pays a $1,400 deposit. It lands in your bank. Nobody puts it under the tenant’s name.</p><p>The bank looks fine, so nobody notices. Then the tenant moves out and asks for the money back.</p><p><strong>One check catches it: add up everyone you owe, and compare that with what the bank holds.</strong> We do that every month.</p></div>
+<div class="sheet"><div class="paper"><h3>Do these three numbers match?</h3><p class="meta">Sample report. All figures are invented.</p>
+<div class="r"><span>Bank statement balance</span><span>184,220.15</span></div><div class="r"><span>Deposits still clearing</span><span>3,450.00</span></div><div class="r"><span>Checks not cashed yet</span><span>(6,915.40)</span></div><div class="r t"><span>The bank holds</span><span>180,754.75</span></div>
+<div class="r gp t" style="border-width:0"><span>Your books say</span><span>180,754.75</span></div>
+<div class="r gp"><span>Owed to owners</span><span>96,104.75</span></div><div class="r"><span>Owed to tenants (deposits)</span><span id="dep">83,250.00</span></div><div class="r t"><span>You owe people</span><span id="tot">179,354.75</span></div>
+<div class="res" aria-live="polite"><span id="why">$1,400 has no name on it. Someone is owed this money.</span><strong id="diff">1,400.00</strong></div><button class="btn fix" id="fix" type="button">Put the deposit under the right tenant</button></div></div></div></section>
+
+<section class="ppl pad" id="people"><div class="in"><div class="top"><h2>Know who is looking after your books</h2><p>You’ll know the name of the person who does your books, and the name of the person who checks them.</p></div>
+<div class="stage"><div class="photo"><svg viewBox="0 0 1280 560" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="590" cy="330" r="270" fill="#F2994A"/><g transform="translate(392 432) scale(1.0)" fill="#3B4F72"><path d="M0-214c30 0 46 22 46 54 0 22-9 42-22 54v22c0 20 12 28 40 36 54 14 88 34 98 96 6 40 8 90 8 160v80h-340v-80c0-70 2-120 8-160 10-62 44-82 98-96 28-8 40-16 40-36v-22c-13-12-22-32-22-54 0-32 16-54 46-54z"/></g><g transform="translate(792 422) scale(1.0)" fill="#4A6088"><path d="M0-214c30 0 46 22 46 54 0 22-9 42-22 54v22c0 20 12 28 40 36 54 14 88 34 98 96 6 40 8 90 8 160v80h-340v-80c0-70 2-120 8-160 10-62 44-82 98-96 28-8 40-16 40-36v-22c-13-12-22-32-22-54 0-32 16-54 46-54z"/></g><g transform="translate(590 372) scale(1.2)" fill="#22365A"><path d="M0-214c30 0 46 22 46 54 0 22-9 42-22 54v22c0 20 12 28 40 36 54 14 88 34 98 96 6 40 8 90 8 160v80h-340v-80c0-70 2-120 8-160 10-62 44-82 98-96 28-8 40-16 40-36v-22c-13-12-22-32-22-54 0-32 16-54 46-54z"/></g></svg><p class="ph"><b>Your team photo goes here</b>A real photo of the people who do the work. No stock models.</p></div>
+<ul class="slips" aria-label="Sample of a finished month"><li><b>Bank matched</b><span>Sample: 180,754.75</span></li><li><b>Checked by a second person</b><span>Sample: reviewer’s name and date</span></li><li><b>Ready for your broker</b><span>Sample: to review and sign</span></li></ul></div>
+<ol class="why"><li><h3>We can’t move your money</h3><p>Our bank access is read-only. We can look, and that’s all.</p></li><li><h3>Two people see every month</h3><p>One does the work. Another checks it before it reaches you.</p></li><li><h3>Your broker has the final say</h3><p>We prepare the report. Only your licensed broker signs it.</p></li><li><h3>You see the price first</h3><p>It’s on this page. We confirm it before you commit to a monthly plan.</p></li></ol></div></section>
+
+<section class="score pad" id="selfcheck"><div class="in"><div><h2>Five questions to ask about your own books</h2><p>Answer from memory. It’s free, and nothing you choose is sent or saved.</p><div class="out" aria-live="polite"><strong id="sc">0 of 5 answered</strong><p id="sm">Your result builds here as you answer.</p><a class="btn" id="sb" href="#book">Book a trust account health check</a></div></div><div id="qs"></div></div></section>
+
+<section class="serv pad" id="services"><div class="in"><div class="head"><h2>Pick the problem you want gone</h2><a class="lnk" href="#pricing">Compare prices</a></div>
+<div class="cards">
+<article class="card" id="check"><div class="im"><img src="img/check.webp" width="1100" height="1200" loading="lazy" alt="A magnifying glass over a security deposit ledger"></div><div><h3>Trust account health check</h3><p>Find out where you stand. We check one account and give you a written list of problems, worst first.</p><b>From $400, taken off your first month</b></div></article>
+<article class="card"><div class="im"><img src="img/month.webp" width="1100" height="1200" loading="lazy" alt="Twelve monthly binders on a shelf, with December pulled forward"></div><div><h3>Monthly bookkeeping</h3><p>Stay right every month. We close the books, match the bank, check deposits and review owner statements before they go out.</p><b>From $7 a door, $750 minimum</b></div></article>
+<article class="card" id="rescue"><div class="im"><img src="img/back.webp" width="1100" height="1200" loading="lazy" alt="A leaning pile of ledgers with loose papers sticking out"></div><div><h3>Back-books Rescue</h3><p>Get caught up. We fix the oldest month first, so every month after it starts from the right number.</p><b>From $150 per month behind, quoted first</b></div></article></div></div></section>
+
+<section class="pad" id="process"><div class="in"><h2>You run the properties. We check the money.</h2><ol class="steps"><li><h3>Short call</h3><p>Tell us how many doors you manage and what worries you.</p><i>You: 20 minutes</i></li><li><h3>Health check</h3><p>We check one account and walk you through what we found.</p><i>You: read-only access</i></li><li><h3>Every month</h3><p>One person does your books. A second person checks them before you see them.</p><i>You: answer open questions</i></li><li><h3>Your sign-off</h3><p>Your licensed broker reads the report, asks us anything, and signs.</p><i>You: review and sign</i></li></ol></div></section>
+
+<section class="price pad" id="pricing"><div class="in"><div><h2>See your price before you talk to anyone</h2><p>Your price depends on how many doors you manage. We confirm it after the health check, before you commit.</p><dl><div><dt>Trust account health check</dt><dd>from $400</dd></div><div><dt>Extra bank or trust account</dt><dd>from $25 a month</dd></div><div><dt>Back-books Rescue</dt><dd>from $150 per month behind</dd></div></dl><p>Not included: tax advice, signing reconciliations, commercial CAM, payroll, construction job costing and software migration.</p></div>
+<div class="calc"><label for="doors">Doors you manage <output id="dv" for="doors">180</output></label><input type="range" id="doors" min="50" max="400" step="10" value="180"><div class="sum" id="sum" aria-live="polite">$1,260 to $1,800</div><p id="sn">Estimated per month, at $7 to $10 a door.</p><a class="btn" href="#book">Book a trust account health check</a></div></div></section>
+
+<section class="sec" id="security"><img src="img/safe.webp" width="1300" height="1200" loading="lazy" alt="Stacks of gold coins under a glass dome, visible but out of reach"><div><h2>Don’t trust us yet. Test us on one account.</h2><p>You’ll see our work in writing before you pay for a single month. And your money stays out of our reach the whole time.</p><div class="two"><div><h3>What we can do</h3><ul><li>See your bank account, read-only</li><li>Work in your software under our own name</li><li>Read the statements you share</li></ul></div><div><h3>What we can’t do</h3><ul><li>Move or withdraw money</li><li>Send payments</li><li>Sign for your broker</li></ul></div></div></div></section>
+
+<section class="faq pad" id="questions"><div class="in"><h2>Fair questions, straight answers</h2><div>
+<details open><summary>Do I have to change software?</summary><p>No. We work inside AppFolio or Buildium. We also work with clients on Yardi, Rent Manager, QuickBooks Online and Xero.</p></details>
+<details><summary>Who signs off on the report?</summary><p>Your licensed broker. We prepare the report and answer every question about it. Signing rules differ by state, so check yours.</p></details>
+<details><summary>What if the health check finds nothing wrong?</summary><p>Then you know, and you have it in writing. If you start a monthly plan, the fee comes off your first month.</p></details>
+<details><summary>Do you give tax advice?</summary><p>No. We get your 1099 information ready. Your tax adviser handles tax questions.</p></details><details><summary>Will this create more work for me?</summary><p>You give us access and answer questions we can’t answer from the records. We do the checking.</p></details></div></div></section>
+
+<section class="book pad" id="book"><div class="in"><div><h2>Find out where you stand. Then decide.</h2><p>Tell us four things. We’ll arrange a short call and confirm the price. If we’re not the right fit, we’ll say so.</p></div>
+<form id="f" novalidate><h3>Book a trust account health check</h3><label class="h">Your name<input id="fn" autocomplete="name"></label><label class="h">Work email<input id="fe" type="email" autocomplete="email"></label><label class="h">Doors you manage<input id="fd" inputmode="numeric"></label><label class="h">Software<select id="fs"><option>AppFolio</option><option>Buildium</option><option>Yardi</option><option>Rent Manager</option><option>QuickBooks Online</option><option>Xero</option><option>Something else</option></select></label><p class="n">Please don’t send bank details or tenant information here.</p><button class="btn">Request my health check</button><div id="fm" role="status"></div></form></div></section>
+</main>
+<footer><div class="in"><div><a class="logo" href="#top">Apricot Tally</a><p>Trust account bookkeeping for residential property managers. Apricot Tally is a bookkeeping service, not a CPA firm.</p></div><div><h3>Services</h3><ul><li>Monthly bookkeeping</li><li>Back-books Rescue</li><li>Health check</li></ul></div><div><h3>Company</h3><ul><li><a href="#process">How it works</a></li><li><a href="#security">Security</a></li><li><a href="#people">Team</a></li><li>Resources</li></ul></div><div><h3>Legal</h3><ul><li>Privacy</li><li>Terms</li><li>Cookies</li><li>Accessibility</li></ul></div></div></footer>
+<div class="pre">Design preview. Prices are drafts, and the form doesn’t send anything.</div>
+<script>{
+const $=i=>document.getElementById(i);
+const sc=()=>$('hd').classList.toggle('on',scrollY>40||$('nav').classList.contains('open'));addEventListener('scroll',sc,{passive:true});sc();
+$('menu').onclick=()=>{const o=$('nav').classList.toggle('open');$('menu').setAttribute('aria-expanded',o);sc()};$('nav').onclick=()=>{$('nav').classList.remove('open');$('menu').setAttribute('aria-expanded',false);sc()};
+let ok=false;$('fix').onclick=()=>{ok=!ok;$('dep').textContent=ok?'84,650.00':'83,250.00';$('tot').textContent=ok?'180,754.75':'179,354.75';$('diff').textContent=ok?'0.00':'1,400.00';$('why').textContent=ok?'All three match. Every dollar has a name on it.':'$1,400 has no name on it. Someone is owed this money.';$('fix').textContent=ok?'Show it as we found it':'Put the deposit under the right tenant'};
+const Q=['Were last month’s books matched to the bank within 30 days?','Do owner balances plus tenant deposits add up to what the bank holds?','Is every owner’s balance at zero or above?','Can you explain every check that hasn’t been cashed in 90 days?','Did a second person check last month’s books?'];
+$('qs').innerHTML=Q.map((q,i)=>`<fieldset><legend>${q}</legend><div class="ch">${['Yes','No','Not sure'].map((a,j)=>`<label><input type="radio" name="q${i}" id="q${i}-${j}" value="${j}"><span>${a}</span></label>`).join('')}</div></fieldset>`).join('');
+const tally=()=>{const v=Q.map((_,i)=>document.querySelector(`[name=q${i}]:checked`)?.value),n=v.filter(x=>x!==undefined).length,b=v.filter(x=>x==='1'||x==='2').length;$('sc').textContent=n<5?n+' of 5 answered':b?b+(b>1?' things to look at':' thing to look at'):'Five out of five';$('sm').textContent=!n?'Your result builds here as you answer.':n<5?(b?b+' to look at so far.':'Good so far.'):!b?'That’s a strong month. A health check would confirm it in writing. You may not need us.':'This doesn’t prove anything is wrong. It shows where nobody is certain, and that’s where a health check starts.'};$('qs').onchange=tally;
+const m=n=>'$'+n.toLocaleString('en-US');const calc=()=>{const e=$('doors'),d=+e.value,a=Math.max(750,d*7),b=Math.max(750,d*10);$('dv').textContent=d;e.style.setProperty('--p',(d-50)/3.5+'%');$('sum').textContent=a===b?m(a):m(a)+' to '+m(b);$('sn').textContent=a===b?'Estimated per month. The $750 minimum applies.':a===750?'Estimated per month, at up to $10 a door. The $750 minimum applies.':'Estimated per month, at $7 to $10 a door.'};$('doors').oninput=calc;calc();
+$('f').onsubmit=e=>{e.preventDefault();document.querySelectorAll('.err').forEach(x=>x.remove());const bad=[];const chk=(i,t,msg)=>{const el=$(i);el.removeAttribute('aria-invalid');el.removeAttribute('aria-describedby');if(!t(el.value.trim())){el.setAttribute('aria-invalid','true');el.setAttribute('aria-describedby',i+'x');el.insertAdjacentHTML('afterend',`<span class="err" id="${i}x">${msg}</span>`);bad.push(el)}};
+chk('fn',v=>v,'Enter your name.');chk('fe',v=>/^\S+@\S+\.\S+$/.test(v),'Enter an email like name@company.com.');chk('fd',v=>/^\d+$/.test(v)&&+v>0,'Enter a number of doors.');if(bad[0]){$('fm').textContent='';bad[0].focus()}else $('fm').textContent='This is a design preview, so nothing was sent. On the live site you would pick a call time next.'};
+const F=['fn','fe','fd','fs','doors'],hot=window.claude?.hot;hot?.snapshot(()=>F.map(i=>$(i).value));const st=d=>{if(Array.isArray(d))d.forEach((v,i)=>{$(F[i]).value=v});calc()};hot?.ready?hot.ready(st):st(hot?.data);
+}</script></body></html>

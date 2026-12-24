@@ -1,0 +1,37 @@
+import type { Metadata } from "next";
+import { requireOwner, type Profile } from "@/lib/auth";
+import { resetMfa, setActive, setRole } from "./actions";
+import { ActionButton, ConfirmButton, Fresh } from "../ui";
+import { InviteForm } from "./invite";
+
+export const metadata: Metadata = { title: "People" };
+
+export default async function Page() {
+  const { db, me } = await requireOwner();
+  const { data } = await db.from("profiles").select("*").order("created_at");
+  const people = (data ?? []) as Profile[];
+  const owners = people.filter((p) => p.role === "owner" && p.active).length;
+  return (
+    <>
+      <h1>People</h1>
+      <p className="mt-2 max-w-xl text-soft">Who can sign in here. Editors manage content and leads. Owners also manage prices, settings, people and exports.</p>
+      {owners < 2 && <p className="mt-6 max-w-xl border-l-4 border-apricot bg-[#fff8f0] px-4 py-3">Add a second owner. If the only owner loses their phone, nobody else can let them back in.</p>}
+      <ul className="mt-8 border-t border-line">
+        {people.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line py-4">
+            <div className="min-w-0 flex-1 basis-64"><p className="font-semibold">{p.name}{p.id === me.id && " (you)"}</p><p className="text-base break-all text-soft">{p.email}</p></div>
+            <p className="font-semibold">{p.active ? (p.role === "owner" ? "Owner" : "Editor") : "Switched off"}</p>
+            {p.id !== me.id && (
+              <div className="flex flex-wrap gap-2">
+                {p.active && <ActionButton run={setRole.bind(null, p.id, p.role === "owner" ? "editor" : "owner")} label={`Make ${p.role === "owner" ? "editor" : "owner"}: ${p.name}`}>Make {p.role === "owner" ? "editor" : "owner"}</ActionButton>}
+                {p.active && <ConfirmButton run={resetMfa.bind(null, p.id)} title={`Reset ${p.name}’s second step?`} body="Only do this if you’ve spoken to them. They’ll set up a new authenticator app next time they sign in." yes="Reset it">Reset second step</ConfirmButton>}
+                <ActionButton run={setActive.bind(null, p.id, !p.active)} label={`Switch ${p.active ? "off" : "on"}: ${p.name}`}>{p.active ? "Switch off" : "Switch on"}</ActionButton>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <section className="mt-10 max-w-md"><h2>Invite someone</h2><Fresh><InviteForm /></Fresh></section>
+    </>
+  );
+}
