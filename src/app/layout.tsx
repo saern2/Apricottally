@@ -6,6 +6,7 @@ const heading = Familjen_Grotesk({ subsets: ["latin"], variable: "--font-heading
 const body = Public_Sans({ subsets: ["latin"], variable: "--font-body" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.SITE_URL ?? "https://apricottally.com"),
   title: { default: "Apricot Tally", template: "%s | Apricot Tally" },
   robots: process.env.ALLOW_INDEXING === "true" ? undefined : { index: false, follow: false },
 };

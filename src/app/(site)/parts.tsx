@@ -1,12 +1,13 @@
+/* eslint-disable @next/next/no-html-link-for-pages -- see shell.tsx */
 "use client";
 
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { Logo } from "@/components/logo";
 import { money } from "@/lib/content";
-import { sendLead, type LeadState } from "./actions";
-import { software } from "./software";
+import { software, states } from "@/lib/options";
+import { addDetails, sendLead, type LeadState } from "./actions";
 
-export function Header({ links }: { links: [string, string][] }) {
+export function Header({ links, path, book }: { links: [string, string][]; path: string; book: string }) {
   const [open, setOpen] = useState(false);
   const [down, setDown] = useState(false);
   useEffect(() => {
@@ -18,15 +19,51 @@ export function Header({ links }: { links: [string, string][] }) {
   return (
     <header className={down || open ? "on" : undefined}>
       <div className="in">
-        <a className="logo" href="#top"><Logo /></a>
+        <a className="logo" href="/" aria-label="Apricot Tally home"><Logo /></a>
         <nav id="nav" aria-label="Main" className={open ? "open" : undefined}>
-          {links.map(([href, label]) => <a key={href} href={href} onClick={() => setOpen(false)}>{label}</a>)}
+          {links.map(([href, label]) => <a key={href} href={href} aria-current={href === path ? "page" : undefined} onClick={() => setOpen(false)}>{label}</a>)}
         </nav>
-        <a className="btn sm" href="#book">Book a health check</a>
+        <a className="btn sm" href={book}>Book a health check</a>
         <button id="menu" type="button" aria-expanded={open} aria-controls="nav" onClick={() => setOpen(!open)}>Menu</button>
       </div>
     </header>
   );
+}
+
+/** On phones, keeps the booking button in reach until the form itself is on screen. */
+export function StickyBook() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const form = document.getElementById("book");
+    const look = () => setShow(scrollY > 500 && !!form && form.getBoundingClientRect().top > innerHeight);
+    look();
+    addEventListener("scroll", look, { passive: true });
+    return () => removeEventListener("scroll", look);
+  }, []);
+  return <div className={`stick${show ? " on" : ""}`}><a className="btn" href="#book">Book a trust account health check</a></div>;
+}
+
+let plausible = "";
+/** Counts a visit or an event without cookies or personal details. Web addresses are sent without anything after "?". */
+export function track(name: string) {
+  if (!plausible) return;
+  fetch("https://plausible.io/api/event", {
+    method: "POST", keepalive: true, headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ name, domain: plausible, url: location.origin + location.pathname, referrer: document.referrer || null }),
+  }).catch(() => {});
+}
+export function Visits({ domain }: { domain: string }) {
+  useEffect(() => {
+    if (plausible) return;
+    plausible = domain;
+    track("pageview");
+    const click = (e: MouseEvent) => {
+      const name = (e.target as Element).closest<HTMLElement>("[data-event]")?.dataset.event;
+      if (name) track(name);
+    };
+    document.addEventListener("click", click);
+  }, [domain]);
+  return null;
 }
 
 export function SampleReport() {
@@ -95,37 +132,73 @@ export function Calculator({ from, to, minimum }: { from: number; to: number; mi
   );
 }
 
-export function LeadForm() {
-  const [state, act, busy] = useActionState<LeadState, FormData>(sendLead, {});
+type Problems = Record<string, string> | undefined;
+const bad = (fields: Problems, name: string) => ({ "aria-invalid": fields?.[name] ? true : undefined, "aria-describedby": fields?.[name] ? `${name}-e` : undefined });
+const Err = ({ fields, name }: { fields: Problems; name: string }) => fields?.[name] ? <span className="err" id={`${name}-e`}>{fields[name]}</span> : null;
+
+/** Runs a form's action, moves focus to the first problem, and keeps what was typed. */
+function useForm(action: (s: LeadState, f: FormData) => Promise<LeadState>, start: LeadState) {
+  const [state, act, busy] = useActionState<LeadState, FormData>(action, start);
   const form = useRef<HTMLFormElement>(null);
-  const done = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (state.sent) done.current?.focus();
-    else form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
-  }, [state]);
-  if (state.sent)
-    return (
-      <div className="sent" ref={done} tabIndex={-1} role="status">
-        <h3>Thank you. We have your details.</h3>
-        <p>{state.booking ? "Pick a time for your call now, or we’ll email you to arrange one." : "We’ll email you to arrange a short call."}</p>
-        {state.booking && <a className="btn" href={state.booking}>Pick a time</a>}
-      </div>
-    );
-  const field = (name: string, label: string, props: React.InputHTMLAttributes<HTMLInputElement>) => (
-    <label className="h">{label}<input name={name} aria-invalid={state.fields?.[name] ? true : undefined} aria-describedby={state.fields?.[name] ? `${name}-e` : undefined} {...props} />
-      {state.fields?.[name] && <span className="err" id={`${name}-e`}>{state.fields[name]}</span>}</label>
-  );
+  useEffect(() => { form.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus(); }, [state]);
+  const props = { ref: form, noValidate: true, onSubmit: (e: React.FormEvent<HTMLFormElement>) => { e.preventDefault(); const data = new FormData(e.currentTarget); startTransition(() => act(data)); } };
+  return { state, busy, props };
+}
+
+export function LeadForm({ from, privacy }: { from: string; privacy: boolean }) {
+  const { state, busy, props } = useForm(sendLead, {});
+  useEffect(() => { if (state.step) track("Lead sent"); }, [state.step]);
+  if (state.step === 3) return <Thanks booking={null} />;
+  if (state.step === 2) return <Details start={state} />;
+  const f = state.fields;
   return (
-    <form ref={form} noValidate onSubmit={(e) => { e.preventDefault(); const data = new FormData(e.currentTarget); startTransition(() => act(data)); }}>
-      <h3>Book a trust account health check</h3>
-      {field("name", "Your name", { autoComplete: "name" })}
-      {field("email", "Work email", { type: "email", autoComplete: "email" })}
-      {field("doors", "Doors you manage", { inputMode: "numeric" })}
+    <form {...props}>
+      <h2 className="h3">Book a trust account health check</h2>
+      <label className="h">Your name<input name="name" autoComplete="name" {...bad(f, "name")} /><Err fields={f} name="name" /></label>
+      <label className="h">Work email<input name="email" type="email" autoComplete="email" {...bad(f, "email")} /><Err fields={f} name="email" /></label>
+      <label className="h">Doors you manage<input name="doors" inputMode="numeric" {...bad(f, "doors")} /><Err fields={f} name="doors" /></label>
       <label className="h">Software<select name="software">{software.map((s) => <option key={s}>{s}</option>)}</select></label>
       <label className="trap" aria-hidden="true">Leave this empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
-      <p className="n">Please don’t send bank details or tenant information here.</p>
+      <input type="hidden" name="from" value={from} />
+      <p className="n">We use this to reply to you{privacy && <>, as our <a href="/privacy">privacy page</a> explains</>}. Please don’t send bank details or tenant information.</p>
       <button className="btn" disabled={busy}>{busy ? "Sending…" : "Request my health check"}</button>
       <div role="alert">{state.error && <span className="err">{state.error}</span>}</div>
     </form>
+  );
+}
+
+function Thanks({ booking, children }: { booking?: string | null; children?: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.focus(), []);
+  return (
+    <div className="sent" ref={box} tabIndex={-1} role="status">
+      <h2 className="h3">Thank you. We have your details.</h2>
+      <p>{booking ? "Pick a time for your call now, or we’ll email you to arrange one." : "We’ll email you to arrange a short call."}</p>
+      {booking && <a className="btn" href={booking} data-event="Calendar opened">Pick a time</a>}
+      {children}
+    </div>
+  );
+}
+
+function Details({ start }: { start: LeadState }) {
+  const { state, busy, props } = useForm(addDetails, start);
+  useEffect(() => { if (state.step === 3) track("Details added"); }, [state.step]);
+  if (state.step === 3) return <Thanks key="done" booking={state.booking} />;
+  const f = state.fields;
+  return (
+    <div className="after">
+      <Thanks booking={state.booking} />
+      <form {...props}>
+        <h2 className="h3">Want the call to be more useful?</h2>
+        <p className="n">Every box is optional.</p>
+        <label className="h">Company<input name="company" autoComplete="organization" {...bad(f, "company")} /><Err fields={f} name="company" /></label>
+        <label className="h">State<select name="state" defaultValue="" {...bad(f, "state")}><option value="">Choose a state</option>{states.map((s) => <option key={s}>{s}</option>)}</select><Err fields={f} name="state" /></label>
+        <label>How many months behind are your books?<input name="months_behind" inputMode="numeric" {...bad(f, "months_behind")} /><Err fields={f} name="months_behind" /></label>
+        <label>Who does your books today?<input name="current_setup" {...bad(f, "current_setup")} /><Err fields={f} name="current_setup" /></label>
+        <label>What worries you most?<textarea name="message" rows={3} {...bad(f, "message")} /><Err fields={f} name="message" /></label>
+        <button className="btn" disabled={busy}>{busy ? "Sending…" : "Add these details"}</button>
+        <div role="alert">{state.error && <span className="err">{state.error}</span>}</div>
+      </form>
+    </div>
   );
 }

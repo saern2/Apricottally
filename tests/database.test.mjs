@@ -27,7 +27,7 @@ test("a visitor can't read private tables or private columns", async () => {
   for (const t of ["profiles", "leads", "lead_events", "audit_log", "rate_limits"]) denied(await anon().from(t).select("*"), t);
   denied(await anon().from("site_settings").select("lead_email"), "lead_email");
   denied(await anon().from("testimonials").select("permission_file"), "permission_file");
-  denied(await anon().from("pricing_items").select("id, name"), "draft prices");
+  denied(await anon().from("pricing_items").select("id, name").neq("status", "published"), "draft prices");
 });
 
 test("a visitor can't write anywhere", async () => {
@@ -91,9 +91,26 @@ test("images need a description", async () => {
   assert.ok((await ownerDb.storage.from("media").upload("evil.html", new Blob(["<script>"]), { contentType: "text/html" })).error);
 });
 
-test("leads can't be collected without a responsible party", async () => {
-  await ownerDb.from("site_settings").update({ legal_name: null }).eq("id", true).eq("leads_open", false);
-  assert.match((await ownerDb.from("site_settings").update({ leads_open: true, legal_name: null }).eq("id", true)).error.message, /responsible_party/);
+test("leads can't be collected without a responsible party and approved legal pages", async () => {
+  const set = (v) => ownerDb.from("site_settings").update(v).eq("id", true);
+  const { data: was } = await ownerDb.from("site_settings").select("leads_open, legal_name, lead_email, legal_approved").single();
+  assert.equal((await set({ leads_open: false, legal_name: null, legal_approved: false })).error, null);
+  assert.match((await set({ leads_open: true })).error.message, /responsible_party|legal_pages/);
+  assert.match((await set({ leads_open: true, legal_approved: true })).error.message, /responsible_party/);
+  assert.match((await set({ leads_open: true, legal_name: "Test Company", lead_email: "a@example.test" })).error.message, /legal_pages/);
+  assert.equal((await set(was)).error, null);
+});
+
+test("only the server can count a download, and counting isn't an edit", async () => {
+  const slug = `t-${crypto.randomUUID().slice(0, 8)}`;
+  const { data: r } = await editorDb.from("resources").insert({ title: "T", slug, summary: "s", body: "b" }).select().single();
+  for (const db of [anon(), editorDb, ownerDb]) assert.ok((await db.rpc("count_download", { p_id: r.id })).error);
+  assert.equal((await secret().rpc("count_download", { p_id: r.id })).error, null);
+  const after = (await editorDb.from("resources").select("downloads, updated_at").eq("id", r.id).single()).data;
+  assert.deepEqual(after, { downloads: 1, updated_at: r.updated_at });
+  denied(await anon().from("download_events").select("*"), "a visitor reading downloads");
+  denied(await anon().from("leads_by_state").select("*"), "a visitor reading leads by state");
+  await secret().from("resources").delete().eq("id", r.id);
 });
 
 test("history is written for you and can't be edited", async () => {

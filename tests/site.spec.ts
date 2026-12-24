@@ -1,6 +1,8 @@
 // The acceptance checks from the plan, done the way a person would do them. Run `npm run build` first.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { createHmac } from "node:crypto";
+import { createServer, type Server } from "node:http";
 import sharp from "sharp";
 import { code, password, person, secret } from "./helpers.mjs";
 
@@ -47,8 +49,23 @@ async function mail(to: string) {
   throw new Error("No email arrived");
 }
 
+/** Stands in for the email service, so no real email is ever sent. */
+const sent: { to: string[]; subject: string; text: string }[] = [];
+let mailWorks = true, mailServer: Server;
+const booking = (kind: string, payload: object, secretWord = process.env.CAL_WEBHOOK_SECRET!) => {
+  const body = JSON.stringify({ triggerEvent: kind, payload });
+  return fetch(base + "/api/booking", { method: "POST", body, headers: { "x-cal-signature-256": createHmac("sha256", secretWord).update(body).digest("hex") } });
+};
+const publicPages = ["/", "/property-management-bookkeeping", "/back-books-rescue", "/pricing", "/how-it-works", "/security", "/team", "/our-work", "/book"];
+const legal = ["/privacy", "/terms", "/cookies", "/accessibility"];
+
 test.describe.configure({ mode: "serial" });
+test.afterAll(() => { mailServer.close(); });
 test.beforeAll(async ({ browser }) => {
+  mailServer = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d)).on("end", () => { if (mailWorks) sent.push(JSON.parse(body)); res.writeHead(mailWorks ? 200 : 500).end("{}"); });
+  }).listen(4010, "127.0.0.1");
   await secret().from("rate_limits").delete().neq("key", "");
   [owner, editor] = await Promise.all([person("owner", "Olive Owner"), person("editor", "Eddie Editor")]);
   admin = await (await browser.newContext()).newPage();
@@ -61,6 +78,7 @@ test("a new site shows no prices, team, quotes or form until they are ready", as
   await expect(page.locator("#pricing, #team, #clients, .stage, form")).toHaveCount(0);
   await expect(page.locator("header").getByRole("link", { name: "Pricing" })).toHaveCount(0);
   await expect(page.getByText("Booking opens soon")).toBeVisible();
+  for (const path of [...legal, "/resources", "/resources/month-end-checklist", "/nothing-here"]) expect((await page.request.get(base + path)).status(), path).toBe(404);
   expect(await page.content()).not.toMatch(/placeholder|goes here|\$750 minimum/i);
 });
 
@@ -233,6 +251,13 @@ test("the form opens only with a responsible party, then a lead arrives, is work
   await admin.getByLabel("Send new leads to").fill("leads@example.test");
   await admin.getByLabel("Booking calendar address").fill("https://cal.com/example");
   await admin.getByRole("button", { name: "Save settings" }).click();
+  await expect(admin.getByText("First approve the legal pages below")).toBeVisible();
+  const draft = await admin.context().newPage();
+  await draft.goto(base + "/admin/legal/privacy");
+  await expect(draft.getByText("Draft for a lawyer to check")).toBeVisible();
+  await expect(draft.getByText("This website is run by")).toBeVisible();
+  await admin.getByLabel("The legal pages are checked").check();
+  await admin.getByRole("button", { name: "Save settings" }).click();
   await expect(admin.getByText("Saved. The site is up to date.")).toBeVisible();
 
   const page = await visitor(browser);
@@ -245,7 +270,26 @@ test("the form opens only with a responsible party, then a lead arrives, is work
   await page.locator("form").getByLabel("Doors you manage").fill("140");
   await page.getByRole("button", { name: "Request my health check" }).click();
   await expect(page.getByText("We have your details")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Pick a time" })).toHaveAttribute("href", "https://cal.com/example");
+  const time = (await page.getByRole("link", { name: "Pick a time" }).getAttribute("href"))!;
+  expect(time).toMatch(/^https:\/\/cal\.com\/example\?name=.*email=lee%40example\.test/);
+  const id = new URL(time).searchParams.get("metadata[lead]")!;
+  await expect.poll(() => sent.length).toBe(1);
+  expect(sent[0]).toMatchObject({ to: ["leads@example.test"], subject: expect.stringContaining("140 doors") });
+  expect(sent[0].text).toContain(`/admin/leads/${id}`);
+
+  // Step two is optional and adds to the same lead.
+  await page.getByLabel("How many months behind").fill("lots");
+  await page.getByRole("button", { name: "Add these details" }).click();
+  await expect(page.getByText("Enter a number, or leave it empty.")).toBeVisible();
+  await page.getByLabel("How many months behind").fill("6");
+  await page.getByLabel("State").selectOption("Oregon");
+  await page.getByLabel("Company").fill("Lee Homes");
+  await page.getByRole("button", { name: "Add these details" }).click();
+  await expect(page.getByRole("button", { name: "Add these details" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Pick a time" })).toBeVisible();
+  const { data: saved } = await secret().from("leads").select("company, state, months_behind, step, alert, source_page").eq("id", id).single();
+  expect(saved).toMatchObject({ company: "Lee Homes", state: "Oregon", months_behind: 6, step: 2, source_page: "/" });
+  await expect.poll(() => sent.length).toBe(2);
 
   await editing.goto(base + "/admin/leads");
   await editing.getByRole("link", { name: /HYPERLINK/ }).click();
@@ -259,6 +303,140 @@ test("the form opens only with a responsible party, then a lead arrives, is work
   const csv = await (await admin.request.get(base + "/admin/leads-export")).text();
   expect(csv).toContain(`"'=HYPERLINK(""http://bad"",""x"")"`);
   expect(csv).toContain('"contacted"');
+});
+
+test("a booked, moved and cancelled call lands on the right lead, once each", async () => {
+  const lead = async () => (await secret().from("leads").select("id, status, booking_id, booking_at").eq("email", "lee@example.test")).data!;
+  const [{ id }] = await lead();
+  const at = "2027-01-12T17:00:00.000Z";
+  const call = { uid: "one", startTime: at, attendees: [{ email: "other@example.test", name: "Lee" }], metadata: { lead: id } };
+  expect((await booking("BOOKING_CREATED", call, "wrong secret")).status).toBe(401);
+  expect((await booking("BOOKING_CREATED", call)).status).toBe(200);
+  expect((await booking("BOOKING_CREATED", call)).status).toBe(200); // Sent twice by the calendar.
+  expect(await lead()).toEqual([{ id, status: "booked", booking_id: "one", booking_at: "2027-01-12T17:00:00+00:00" }]);
+  expect(sent.filter((m) => m.subject.startsWith("Call booked"))).toHaveLength(1);
+  await editing.goto(`${base}/admin/leads/${id}`);
+  await expect(editing.getByText("Call booked for Jan 12, 2027, 12:00 PM ET")).toHaveCount(1);
+  await booking("BOOKING_RESCHEDULED", { ...call, uid: "two", rescheduleUid: "one", startTime: "2027-01-13T17:00:00.000Z", metadata: null });
+  expect((await lead())[0]).toMatchObject({ booking_id: "two", booking_at: "2027-01-13T17:00:00+00:00" });
+  await booking("BOOKING_CANCELLED", { ...call, uid: "one" }); // An old booking can't cancel the new one.
+  expect((await lead())[0].booking_at).not.toBeNull();
+  await booking("BOOKING_CANCELLED", { ...call, uid: "two" });
+  expect((await lead())[0].booking_at).toBeNull();
+  await booking("BOOKING_CREATED", { uid: "direct", startTime: at, attendees: [{ email: "new@example.test", name: "Nell" }] });
+  expect((await secret().from("leads").select("name, source_page").eq("email", "new@example.test")).data).toEqual([{ name: "Nell", source_page: "calendar" }]);
+});
+
+test("a lead survives a failed email, and the team is told", async ({ browser }) => {
+  mailWorks = false;
+  const page = await visitor(browser, "/book");
+  await page.getByLabel("Your name").fill("Mo Quiet");
+  await page.getByLabel("Work email").fill("mo@example.test");
+  await page.getByLabel("Doors you manage").fill("200");
+  await page.getByRole("button", { name: "Request my health check" }).click();
+  await expect(page.getByText("We have your details")).toBeVisible();
+  await expect.poll(async () => (await secret().from("leads").select("alert").eq("email", "mo@example.test").single()).data!.alert).toBe("failed");
+  mailWorks = true;
+  await editing.goto(base + "/admin");
+  await editing.getByRole("link", { name: "See it" }).click();
+  await editing.getByRole("link", { name: "Mo Quiet" }).click();
+  await editing.getByRole("button", { name: "I’ve seen it" }).click();
+  await expect(editing.getByRole("button", { name: "I’ve seen it" })).toHaveCount(0);
+});
+
+test("a bot that fills the hidden field is ignored, and floods are stopped", async ({ browser }) => {
+  const count = async () => (await secret().from("leads").select("*", { count: "exact", head: true })).count!;
+  const before = await count();
+  const page = await visitor(browser, "/book");
+  const fill = async (n: number) => {
+    await page.goto(base + "/book");
+    await page.getByLabel("Your name").fill("Flood " + n);
+    await page.getByLabel("Work email").fill("flood@example.test");
+    await page.getByLabel("Doors you manage").fill("100");
+  };
+  await fill(0);
+  await page.locator("[name=website]").evaluate((e: HTMLInputElement) => { e.value = "http://spam"; });
+  await page.getByRole("button", { name: "Request my health check" }).click();
+  await expect(page.getByText("We have your details")).toBeVisible();
+  expect(await count()).toBe(before);
+  await secret().from("rate_limits").delete().like("key", "lead:%");
+  for (let i = 1; i <= 6; i++) {
+    await fill(i);
+    await page.getByRole("button", { name: "Request my health check" }).click();
+    await expect(page.getByText(i < 6 ? "We have your details" : "several requests from you already")).toBeVisible();
+  }
+  expect(await count()).toBe(before + 5);
+});
+
+test("a published guide opens, its PDF downloads, and the download is counted once", async ({ browser }) => {
+  await editing.goto(base + "/admin/content/resources");
+  await editing.getByRole("link", { name: "Seven checks before you close the month" }).click();
+  await editing.getByLabel("PDF download").setInputFiles({ name: "checks.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 checklist") });
+  await editing.getByLabel("Published: visible").check();
+  await save(editing);
+  const page = await visitor(browser, "/resources");
+  await page.getByRole("link", { name: "Seven checks" }).click();
+  await expect(page.getByRole("heading", { name: "3. Look for owners below zero" })).toBeVisible();
+  const href = (await page.getByRole("link", { name: "Download the PDF" }).getAttribute("href"))!;
+  for (let i = 0; i < 2; i++) {
+    const file = await page.request.get(base + href);
+    expect(await file.text()).toContain("checklist");
+    expect(file.headers()["content-disposition"]).toContain("attachment");
+  }
+  const { data } = await secret().from("resources").select("downloads").eq("slug", "month-end-checklist").single();
+  expect(data!.downloads).toBe(1);
+  expect((await page.request.get(base + "/resources/1099-threshold-2026")).status()).toBe(404); // Still a draft.
+});
+
+test("every link works, every page is complete, and the sitemap lists only live pages", async ({ browser }) => {
+  const page = await visitor(browser);
+  const map = await (await page.request.get(base + "/sitemap.xml")).text();
+  const listed = [...map.matchAll(/<loc>([^<]+)/g)].map((m) => new URL(m[1]).pathname);
+  expect(listed.sort()).toEqual([...publicPages, ...legal, "/resources", "/resources/month-end-checklist"].sort());
+  const links = new Set<string>(), titles = new Set<string>(), problems: string[] = [];
+  page.on("pageerror", (e) => problems.push(e.message));
+  page.on("console", (m) => { if (m.type() === "error") problems.push(m.text()); });
+  for (const path of listed) {
+    await page.goto(base + path);
+    const facts = await page.evaluate(() => ({
+      h1: document.querySelectorAll("h1").length, title: document.title,
+      about: document.querySelector<HTMLMetaElement>("meta[name=description]")?.content ?? "",
+      canonical: document.querySelector<HTMLLinkElement>("link[rel=canonical]")?.href ?? "",
+      image: document.querySelector<HTMLMetaElement>("meta[property='og:image']")?.content ?? "",
+      schema: [...document.querySelectorAll("script[type='application/ld+json']")].map((s) => JSON.parse(s.textContent!)["@type"]),
+      links: [...document.querySelectorAll("a[href]")].map((a) => (a as HTMLAnchorElement).href),
+      text: document.body.innerText,
+    }));
+    expect(facts.h1, path).toBe(1);
+    expect(facts.about.length, path).toBeGreaterThan(40);
+    expect(new URL(facts.canonical).pathname, path).toBe(path);
+    expect(facts.image, path).toContain("/img/share.jpg");
+    expect(facts.schema.length, path).toBeGreaterThan(0);
+    expect(facts.text, path).not.toMatch(/\b(US registered|US[- ]based|SOC 2|CPA reviewed|certified|lorem|TBD|undefined|null|NaN)\b/i);
+    titles.add(facts.title);
+    facts.links.filter((l) => l.startsWith(base)).forEach((l) => links.add(l));
+  }
+  expect(titles.size).toBe(listed.length);
+  for (const l of links) {
+    if (l.endsWith("/download")) continue;
+    const res = await page.request.get(l);
+    expect(res.status(), l).toBe(200);
+    const id = new URL(l).hash.slice(1);
+    if (id) expect(await res.text(), l).toContain(`id="${id}"`);
+  }
+  expect(problems).toEqual([]);
+});
+
+test("the booking button stays in reach on a phone until the form shows", async ({ browser }) => {
+  const page = await visitor(browser, "/pricing");
+  await page.setViewportSize({ width: 390, height: 800 });
+  const bar = page.locator(".stick .btn");
+  await expect(bar).toBeHidden();
+  await page.evaluate(() => scrollTo(0, 900));
+  await expect(bar).toBeVisible();
+  await bar.click();
+  await expect(page.getByLabel("Your name")).toBeInViewport();
+  await expect(bar).toBeHidden();
 });
 
 test("someone can be invited, set a password, add a second step, and reset it later", async ({ browser }) => {
@@ -310,13 +488,13 @@ test("emptying a section removes it and its menu link", async ({ browser }) => {
   const page = await visitor(browser);
   await expect(page.locator("#questions")).toHaveCount(0);
   await expect(page.locator("header").getByRole("link", { name: "Questions" })).toHaveCount(0);
-  await secret().from("faqs").update({ status: "published" }).eq("page", "home");
+  await secret().from("faqs").update({ status: "published" }).eq("status", "hidden").neq("question", "Do I have to change software?");
   await editing.getByRole("button", { name: "Publish Do I have to change software?" }).click();
   await expect(editing.getByRole("button", { name: "Hide Do I have to change software?" })).toBeVisible();
 });
 
 test("every screen passes the accessibility scan and fits a small phone", async ({ browser }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const check = async (page: Page, path: string) => {
     await page.goto(base + path);
     await page.locator("h1").first().waitFor();
@@ -329,5 +507,5 @@ test("every screen passes the accessibility scan and fits a small phone", async 
   const lead = (await secret().from("leads").select("id").limit(1).single()).data!.id;
   for (const path of ["/admin", "/admin/leads", `/admin/leads/${lead}`, "/admin/content/team", "/admin/content/team/new", "/admin/content/pricing", "/admin/content/pricing/new", "/admin/settings", "/admin/people", "/admin/history"]) await check(admin, path);
   const page = await visitor(browser);
-  for (const path of ["/", "/admin/login", "/admin/forgot"]) await check(page, path);
+  for (const path of [...publicPages, ...legal, "/resources", "/resources/month-end-checklist", "/nothing-here", "/admin/login", "/admin/forgot"]) await check(page, path);
 });

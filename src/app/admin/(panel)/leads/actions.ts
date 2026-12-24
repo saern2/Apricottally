@@ -13,6 +13,14 @@ export async function setLeadStatus(id: string, status: string) {
   revalidatePath("/admin/leads", "layout");
 }
 
+/** Someone has seen a lead whose email never arrived, so the warning can go. */
+export async function clearAlert(id: string) {
+  const { db } = await requireStaff();
+  const { data, error } = await db.from("leads").update({ alert: "sent" }).eq("id", id).select("id");
+  if (error || !data.length) return { error: "That wasn’t saved. Please try again." };
+  revalidatePath("/admin/leads", "layout");
+}
+
 export async function addNote(id: string, _: { error?: string }, form: FormData): Promise<{ error?: string }> {
   const { db, me } = await requireStaff();
   const detail = String(form.get("note") ?? "").trim();

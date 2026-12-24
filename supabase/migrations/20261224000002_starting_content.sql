@@ -3,7 +3,7 @@ insert into public.site_settings (disclaimer) values
   ('Trust account bookkeeping for residential property managers. Apricot Tally is a bookkeeping service, not a CPA firm.');
 
 insert into public.pricing_items (service, name, price_from, price_to, minimum, unit, note) values
-  ('health_check', 'Trust account health check', 400, null, null, null, 'Taken off your first month'),
+  ('health_check', 'Trust account health check', 400, null, null, null, 'Taken off your first month if you stay'),
   ('monthly', 'Monthly bookkeeping', 7, 10, 750, 'a door each month', null),
   ('reconciliation', 'Reconciliation only', null, null, null, 'a month', 'Price still to be decided'),
   ('back_books', 'Back-books Rescue', 150, null, null, 'per month behind', 'Quoted after the health check'),

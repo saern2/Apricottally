@@ -1,7 +1,7 @@
 import { requireOwner } from "@/lib/auth";
 import { cell, isLeadStatus, type Lead } from "@/lib/leads";
 
-const columns = ["created_at", "status", "name", "email", "company", "doors", "software", "state", "months_behind", "current_setup", "message", "source_page"] as const;
+const columns = ["created_at", "status", "name", "email", "company", "doors", "software", "state", "months_behind", "current_setup", "message", "source_page", "booking_at"] as const;
 
 export async function GET(request: Request) {
   const { db } = await requireOwner();

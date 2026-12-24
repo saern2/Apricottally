@@ -14,8 +14,10 @@ export async function saveSettings(_: SettingsState, form: FormData): Promise<Se
   for (const k of ["contact_email", "lead_email"]) if (row[k] && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(row[k]))) fields[k] = "Enter an email like name@company.com.";
   for (const k of ["booking_url", "linkedin_url"]) if (row[k] && !URL.canParse(String(row[k])) || (row[k] && !String(row[k]).startsWith("https://"))) fields[k] = "Enter a full address that starts with https://";
   if (!row.disclaimer) fields.disclaimer = "This can’t be empty.";
+  row.legal_approved = form.get("legal_approved") === "on";
   row.leads_open = form.get("leads_open") === "on";
   if (row.leads_open && (!row.legal_name || !row.lead_email)) fields.leads_open = "First name who is responsible for people’s details, and where new leads are sent.";
+  else if (row.leads_open && !row.legal_approved) fields.leads_open = "First approve the legal pages below, so people can read the privacy page before they send their details.";
 
   const { data: before } = await db.from("site_settings").select("team_photo_id").single();
   const file = form.get("team_photo_id"), alt = String(form.get("team_photo_id__alt") ?? "").trim();

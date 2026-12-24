@@ -33,6 +33,11 @@ export function SettingsForm({ row, photo }: { row: Record<string, unknown>; pho
         {text("booking_url", "Booking calendar address", "Your Cal.com page. Visitors see it after they send the form.", "url")}
         <div><label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="leads_open" defaultChecked={Boolean(row.leads_open)} className="size-5 accent-navy" aria-describedby="lo" />Accept leads through the site’s form</label><div id="lo">{state.fields?.leads_open && <p className="error">{state.fields.leads_open}</p>}</div></div>
       </>)}
+      {group("Legal pages", <>
+        <p>These are first drafts, not legal advice. Have a lawyer check them, including the rules on words like “accounting” in each state you serve.</p>
+        <ul className="flex flex-wrap gap-x-6">{["privacy", "terms", "cookies", "accessibility"].map((p) => <li key={p}><a className="inline-flex min-h-11 items-center font-semibold capitalize underline underline-offset-4" href={`/admin/legal/${p}`} target="_blank">Read {p}</a></li>)}</ul>
+        <label className="flex min-h-11 items-center gap-3 font-semibold"><input type="checkbox" name="legal_approved" defaultChecked={Boolean(row.legal_approved)} className="size-5 shrink-0 accent-navy" />The legal pages are checked and ready to show</label>
+      </>)}
       {group("Footer", <div><label className="label" htmlFor="disclaimer">Disclaimer</label><textarea id="disclaimer" name="disclaimer" rows={3} className="field" defaultValue={String(row.disclaimer)} aria-invalid={state.fields?.disclaimer ? true : undefined} /><p className="hint">Shown at the bottom of every page. Ask your lawyer before you change it.</p>{state.fields?.disclaimer && <p className="error">{state.fields.disclaimer}</p>}</div>)}
       <div>
         <div role="alert">{(tooBig || state.error) && !busy && <p className="mb-5 border-l-4 border-bad bg-[#fdf0ee] px-4 py-3">{tooBig ? "That photo is too large." : state.error}</p>}</div>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireStaff } from "@/lib/auth";
 import { leadStatuses, when, type Lead, type LeadStatus } from "@/lib/leads";
-import { deleteLead, setLeadStatus } from "../actions";
+import { clearAlert, deleteLead, setLeadStatus } from "../actions";
 import { ActionButton, ConfirmButton, Fresh } from "../../ui";
 import { NoteForm } from "./note";
 
@@ -21,7 +21,7 @@ export default async function Page({ params }: PageProps<"/admin/leads/[id]">) {
   const l = data as Lead;
   const facts: [string, React.ReactNode][] = [
     ["Email", <a key="e" className="underline underline-offset-4" href={`mailto:${l.email}`}>{l.email}</a>],
-    ["Company", l.company], ["Doors", l.doors], ["Software", l.software], ["State", l.state], ["Months behind", l.months_behind],
+    ["Call booked for", l.booking_at && when(l.booking_at)], ["Company", l.company], ["Doors", l.doors], ["Software", l.software], ["State", l.state], ["Months behind", l.months_behind],
     ["Current setup", l.current_setup], ["Message", l.message], ["Came from", l.source_page], ["Received", when(l.created_at)],
   ];
   return (
@@ -31,6 +31,7 @@ export default async function Page({ params }: PageProps<"/admin/leads/[id]">) {
         <h1>{l.name}</h1>
         {me.role === "owner" && <ConfirmButton run={deleteLead.bind(null, id)} title="Delete this lead?" body="Their details and all notes are removed for good." yes="Delete it">Delete</ConfirmButton>}
       </div>
+      {l.alert === "failed" && <div className="mt-6 flex flex-wrap items-center gap-4 border-l-4 border-bad bg-[#fdf0ee] px-4 py-3"><p className="flex-1">The email alert for this lead wasn’t sent. Their details are safe here.</p><ActionButton run={clearAlert.bind(null, id)}>I’ve seen it</ActionButton></div>}
       <section className="mt-6" aria-label="Status">
         <div className="flex flex-wrap gap-2">
           {(Object.keys(leadStatuses) as LeadStatus[]).map((s) => l.status === s
