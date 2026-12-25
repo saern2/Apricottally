@@ -3,6 +3,7 @@ import { money } from "@/lib/content";
 import { siteUrl } from "@/lib/email";
 import { getSite } from "@/lib/site";
 import { Calculator, SampleReport, SelfCheck } from "./parts";
+import { HeroScene } from "./scene";
 import { Crew, Facts, Faq, Limits, meta, Pic, Quotes, Shell } from "./shell";
 
 export const metadata = meta("/", "Apricot Tally: trust account bookkeeping for property managers", "Know whose money is in your trust account, to the dollar. Monthly trust account bookkeeping for residential property managers on AppFolio or Buildium.");
@@ -24,7 +25,7 @@ export default async function Home() {
         <div className="acts"><a className="btn" href="#book">Book a trust account health check</a><a className="lnk" href="#sample">See how money goes missing</a></div>
         {check && <small>From {money(check.price_from)}. It comes off your first month if you stay with us.</small>}
       </div></div>
-      <picture><source media="(max-width:820px)" srcSet="/img/hero-tall-s.webp 780w, /img/hero-tall.webp 1080w" sizes="100vw" width={1080} height={1440} /><img src="/img/hero-wide.webp" width={2560} height={1440} fetchPriority="high" alt="Apartment buildings and houses with lit windows standing on the pages of an open trust account ledger at dusk" /></picture>
+      <HeroScene />
     </section>
 
     <section className="paths" aria-label="Where to start">

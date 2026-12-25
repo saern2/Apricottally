@@ -509,3 +509,28 @@ test("every screen passes the accessibility scan and fits a small phone", async 
   const page = await visitor(browser);
   for (const path of [...publicPages, ...legal, "/resources", "/resources/month-end-checklist", "/nothing-here", "/admin/login", "/admin/forgot"]) await check(page, path);
 });
+
+test("the opening scene plays, and visitors who can't or don't want to see it get the picture", async ({ browser }) => {
+  const art = "/img/scene/";
+  const open = async (options: object, before?: (page: Page) => Promise<unknown>) => {
+    const page = await (await browser.newContext(options)).newPage(), files: string[] = [];
+    page.on("request", (r) => files.push(new URL(r.url()).pathname));
+    await before?.(page);
+    await page.goto(base, { waitUntil: "load" });
+    return { page, files, shown: () => page.locator(".scene img").first().evaluate((i: HTMLImageElement) => new URL(i.currentSrc).pathname) };
+  };
+  for (const [size, view] of [[{ width: 1280, height: 900 }, "wide"], [{ width: 390, height: 844 }, "tall"]] as const) {
+    const { page, files, shown } = await open({ viewport: size });
+    expect(await shown()).toBe(`${art}${view}-empty.webp`);
+    await expect(page.locator(".scene canvas")).toHaveCSS("opacity", "1");
+    expect(files.filter((f) => f.startsWith(art)).sort()).toEqual([`-empty.webp`, `-ledger.webp`, `-parts.webp`, `.json`].map((f) => art + view + f));
+  }
+  const calm = await open({ reducedMotion: "reduce" });
+  expect(await calm.shown()).toBe("/img/hero-wide.webp");
+  expect(calm.files.some((f) => f.startsWith(art))).toBe(false);
+  await expect(calm.page.locator(".scene canvas")).toHaveCSS("opacity", "0");
+  const broken = await open({}, (page) => page.route("**/*-parts.webp", (r) => r.abort()));
+  await expect.poll(broken.shown).toBe("/img/hero-wide.webp");
+  const plain = await open({ javaScriptEnabled: false });
+  expect(plain.files).toContain("/img/hero-wide.webp");
+});
