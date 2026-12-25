@@ -16,10 +16,11 @@ const spring = (n: number) => 1 + 2.4 * (n - 1) ** 3 + 1.4 * (n - 1) ** 2;
 /** The same "random" order on every visit. */
 const shuffle = (n: number) => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5; return x - Math.floor(x); };
 
-function picture(src: string) {
-  const img = new Image();
-  img.src = src;
-  return img.decode().then(() => img);
+/** Unpacked away from the page's main work, so scrolling and tapping stay quick. */
+async function picture(src: string) {
+  const r = await fetch(src);
+  if (!r.ok) throw new Error(String(r.status));
+  return createImageBitmap(await r.blob());
 }
 async function load(view: string) {
   const [scene, ledger, parts] = await Promise.all([
@@ -36,7 +37,7 @@ function draw(c: CanvasRenderingContext2D, { scene, ledger, parts }: Awaited<Ret
   // Moving sideways slides each point on the table by its distance below the far edge. Near things move most.
   const pull = lean * 0.05, rest = pull * h * 0.3;
   const slide = (x: number, y: number) => pull * (y - edge(x)) - rest;
-  const layer = (img: HTMLImageElement, alpha: number) => {
+  const layer = (img: CanvasImageSource, alpha: number) => {
     c.globalAlpha = alpha;
     c.setTransform(scale, 0, 0, scale, 0, 0);
     c.drawImage(img, 0, 0, w, h);
@@ -86,7 +87,9 @@ function draw(c: CanvasRenderingContext2D, { scene, ledger, parts }: Awaited<Ret
       c.globalAlpha = 0.96 * (1 - on);
       c.fillStyle = "#0a1a35";
       c.beginPath();
-      q.forEach((p) => c.lineTo(p[0], p[1]));
+      // A little larger than the glass, so no glow shows around the edge.
+      const mx = (q[0][0] + q[2][0]) / 2, my = (q[0][1] + q[2][1]) / 2;
+      q.forEach((p) => c.lineTo(mx + (p[0] - mx) * 1.12 + Math.sign(p[0] - mx) * 0.8, my + (p[1] - my) * 1.05));
       c.fill();
     });
     c.restore();
@@ -102,7 +105,7 @@ export function HeroScene() {
     const small = matchMedia(phone), quiet = matchMedia(calm), mouse = matchMedia("(hover:hover) and (pointer:fine)");
     const el = canvas.current!, c = el.getContext("2d");
     const thrifty = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData;
-    let art: Awaited<ReturnType<typeof load>> | null = null, frame = 0, before = 0, t = 0, lean = 0, side = 0, seen = true, turn = 0;
+    let art: Awaited<ReturnType<typeof load>> | null = null, frame = 0, before = 0, t = 0, lean = 0, side = 0, seen = false, turn = 0;
 
     const goal = () => (small.matches || !mouse.matches ? 0 : Math.max(-1, Math.min(1, side - (scrollY / innerHeight) * 0.8)));
     const step = (now: number) => {
@@ -143,7 +146,8 @@ export function HeroScene() {
     };
     const point = (e: PointerEvent) => { side = (e.clientX / innerWidth) * 2 - 1; if (t >= LENGTH) wake(); };
     const scroll = () => { if (t >= LENGTH && !small.matches) wake(); };
-    const watch = new IntersectionObserver(([x]) => { seen = x.isIntersecting; if (seen) wake(); });
+    // On a phone the scene starts below the headline, so the opening waits until the buildings are on screen.
+    const watch = new IntersectionObserver((list) => { const x = list[list.length - 1]; seen = x.isIntersecting && (t > 0 || x.intersectionRatio >= 0.65 || x.intersectionRect.height > innerHeight * 0.65); if (seen) wake(); }, { threshold: [0, 0.2, 0.35, 0.5, 0.65] });
     watch.observe(el);
     begin();
     small.addEventListener("change", begin);

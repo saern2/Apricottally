@@ -519,9 +519,14 @@ test("the opening scene plays, and visitors who can't or don't want to see it ge
     await page.goto(base, { waitUntil: "load" });
     return { page, files, shown: () => page.locator(".scene img").first().evaluate((i: HTMLImageElement) => new URL(i.currentSrc).pathname) };
   };
-  for (const [size, view] of [[{ width: 1280, height: 900 }, "wide"], [{ width: 390, height: 844 }, "tall"]] as const) {
+  for (const [size, view] of [[{ width: 1280, height: 900 }, "wide"], [{ width: 390, height: 664 }, "tall"]] as const) {
     const { page, files, shown } = await open({ viewport: size });
     expect(await shown()).toBe(`${art}${view}-empty.webp`);
+    if (view === "tall") {
+      await page.waitForLoadState("networkidle");
+      await expect(page.locator(".scene canvas"), "waits until it is on screen").toHaveCSS("opacity", "0");
+      await page.mouse.wheel(0, 450);
+    }
     await expect(page.locator(".scene canvas")).toHaveCSS("opacity", "1");
     expect(files.filter((f) => f.startsWith(art)).sort()).toEqual([`-empty.webp`, `-ledger.webp`, `-parts.webp`, `.json`].map((f) => art + view + f));
   }
