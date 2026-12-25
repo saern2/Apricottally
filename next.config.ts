@@ -20,7 +20,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
-  experimental: { serverActions: { bodySizeLimit: "5mb" } },
+  // Hostinger's builder blocks the local connection that styling normally runs over, so it runs in threads instead.
+  experimental: { serverActions: { bodySizeLimit: "5mb" }, turbopackPluginRuntimeStrategy: "workerThreads" },
   turbopack: { rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } } },
   async headers() {
     return [
