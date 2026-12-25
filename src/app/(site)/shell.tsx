@@ -94,7 +94,7 @@ export const Crew = ({ team }: { team: Site["team"] }) => team.length === 0 ? nu
       <li key={t.id}>
         {t.photo && <Pic img={t.photo} />}
         <h3>{t.name}</h3><p>{t.job_title}{t.credentials && `, ${t.credentials}`}</p>
-        {t.is_reviewer && <p className="rev">Reviews every month before you see it</p>}
+        {t.is_reviewer && <p className="rev">Reviews other bookkeepers’ work before you see it</p>}
         {t.bio && <p>{t.bio}</p>}
       </li>
     ))}
