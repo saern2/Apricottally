@@ -444,10 +444,27 @@ test("someone can be invited, set a password, add a second step, and reset it la
   await admin.goto(base + "/admin/people");
   await admin.getByLabel("Name").fill("Nia New");
   await admin.getByLabel("Email").fill(email);
-  await admin.getByRole("button", { name: "Send invite" }).click();
-  await expect(admin.getByText(`Invite sent to ${email}`)).toBeVisible();
+  await admin.getByRole("button", { name: "Make invite link" }).click();
+  const first = await admin.getByRole("textbox", { name: "Invite link" }).inputValue();
+  expect(first).toMatch(/^http:\/\/localhost:3000\/auth\/confirm\?token_hash=[^&]+&type=invite$/);
 
-  const link = await mail(email);
+  // A new link for someone still waiting replaces the first one.
+  await admin.reload();
+  const row = admin.getByRole("listitem").filter({ hasText: email });
+  await expect(row).toContainText("Hasn’t joined yet");
+  await row.getByRole("button", { name: "Get invite link" }).click();
+  const link = await row.getByRole("textbox", { name: "Invite link" }).inputValue();
+  expect(link).not.toBe(first);
+  await admin.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await row.getByRole("button", { name: "Copy link" }).click();
+  await expect(row.getByRole("status")).toHaveText("Copied.");
+  expect(await admin.evaluate(() => navigator.clipboard.readText())).toBe(link);
+  expect((await new AxeBuilder({ page: admin }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze()).violations).toEqual([]);
+  if (process.env.SHOTS) await admin.screenshot({ path: `${process.env.SHOTS}/people.png`, fullPage: true });
+  const old = await visitor(browser, first.replace("http://localhost:3000", ""));
+  await old.getByRole("button", { name: "Choose my password" }).click();
+  await expect(old.getByRole("alert").first()).toContainText("expired or was already used");
+
   const page = await visitor(browser, link.replace("http://localhost:3000", ""));
   await page.getByRole("button", { name: "Choose my password" }).click();
   await page.getByLabel("New password").fill("short");
@@ -460,6 +477,9 @@ test("someone can be invited, set a password, add a second step, and reset it la
   const key = (await page.locator("code").textContent())!;
   await enterCode(page, key);
   await expect(page.getByRole("heading", { name: "Hello, Nia" })).toBeVisible();
+  await admin.reload();
+  await expect(admin.getByRole("listitem").filter({ hasText: email })).not.toContainText("Hasn’t joined yet");
+  await expect(admin.getByRole("button", { name: "Get invite link: Nia New" })).toHaveCount(0);
 
   const again = await visitor(browser, link.replace("http://localhost:3000", ""));
   await again.getByRole("button", { name: "Choose my password" }).click();

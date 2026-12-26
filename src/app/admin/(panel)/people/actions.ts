@@ -2,29 +2,45 @@
 
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/auth";
+import { siteUrl } from "@/lib/email";
 import { secretDb } from "@/lib/supabase";
 
-type R = { error?: string; done?: string };
+type R = { error?: string; link?: string };
+
+/** Makes a private sign-up link instead of sending an email. Supabase refuses if they have already joined. */
+async function inviteLink(email: string) {
+  const { data, error } = await secretDb().auth.admin.generateLink({ type: "invite", email });
+  if (error) {
+    console.error("Invite link failed:", error.message);
+    return { error: error.code === "email_exists" ? "This person already has an account." : "The link couldn’t be made. Please try again." };
+  }
+  return { id: data.user.id, link: `${siteUrl()}/auth/confirm?token_hash=${encodeURIComponent(data.properties.hashed_token)}&type=invite` };
+}
 
 export async function invite(_: R, form: FormData): Promise<R> {
   await requireOwner();
   const name = String(form.get("name") ?? "").trim(), email = String(form.get("email") ?? "").trim().toLowerCase();
   const role = form.get("role") === "owner" ? "owner" : "editor";
   if (!name || name.length > 100 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Enter their name and an email like name@company.com." };
-  const db = secretDb();
-  const { data, error } = await db.auth.admin.inviteUserByEmail(email);
-  if (error) {
-    console.error("Invite failed:", error.message);
-    return { error: error.code === "email_exists" ? "This person already has an account." : "The invite couldn’t be sent. Please try again." };
-  }
-  // Inviting the same address again resends the email and keeps the existing profile.
-  const saved = await db.from("profiles").upsert({ id: data.user.id, name, email, role }, { ignoreDuplicates: true });
+  const made = await inviteLink(email);
+  if (!made.link) return { error: made.error };
+  // Inviting the same address again makes a new link and keeps the existing profile.
+  const saved = await secretDb().from("profiles").upsert({ id: made.id, name, email, role }, { ignoreDuplicates: true });
   if (saved.error) {
     console.error("Profile not saved:", saved.error.message);
-    return { error: "The invite was sent, but their account isn’t ready. Invite them again to fix it." };
+    return { error: "Their account isn’t ready yet. Please try again." };
   }
   revalidatePath("/admin/people");
-  return { done: `Invite sent to ${email}. The link lasts an hour.` };
+  return { link: made.link };
+}
+
+/** A fresh link for someone who hasn't joined yet. The one before it stops working. */
+export async function newLink(id: string): Promise<R> {
+  const { db } = await requireOwner();
+  const { data } = await db.from("profiles").select("email, active").eq("id", id).maybeSingle();
+  if (!data?.active) return { error: "Switch this person on first." };
+  const { error, link } = await inviteLink(data.email);
+  return { error, link };
 }
 
 async function change(id: string, values: { role?: string; active?: boolean }): Promise<R | void> {
