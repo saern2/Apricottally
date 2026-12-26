@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { forgot, login, setPassword, startMfa, useEmailLink as openEmailLink, verifyMfa, type State } from "./actions";
+import { emailCode, forgot, login, setPassword, startMfa, useEmailLink as openEmailLink, verifyCode, verifyMfa, type State } from "./actions";
 
 const Problem = ({ state }: { state: State }) => <div role="alert">{state.error && <p className="mb-5 border-l-4 border-bad bg-[#fdf0ee] px-4 py-3">{state.error}</p>}</div>;
 
@@ -54,13 +54,44 @@ export function PasswordForm() {
   );
 }
 
+const Digits = () => <label className="label">6-digit code<input className="field text-center text-2xl tracking-[.3em]" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required autoFocus /></label>;
+
+export function EmailCodeForm({ sent, email }: { sent: boolean; email: string }) {
+  const [again, send, sending] = useActionState(emailCode, {});
+  const [state, act, busy] = useActionState(verifyCode, {});
+  if (!sent && !again.done)
+    return (
+      <form action={send}>
+        <Problem state={again} />
+        <p>We’ll email a 6-digit code to <strong className="break-all">{email}</strong>.</p>
+        <button className="button mt-7 w-full" disabled={sending}>{sending ? "Sending…" : "Email me a code"}</button>
+      </form>
+    );
+  return (
+    <>
+      <p className="mb-6">We sent a 6-digit code to <strong className="break-all">{email}</strong>. It works for 10 minutes.</p>
+      <form action={act}>
+        <Problem state={state} />
+        <Digits />
+        <button className="button mt-7 w-full" disabled={busy}>{busy ? "Checking…" : "Continue"}</button>
+      </form>
+      <form action={send} className="mt-6">
+        <Problem state={again} />
+        <p role="status" className={again.done ? "mb-3" : "contents"}>{!sending && again.done}</p>
+        <p className="hint">Not there after a minute? Check your spam folder.</p>
+        <button className="mt-2 cursor-pointer font-semibold underline underline-offset-4" disabled={sending}>{sending ? "Sending…" : "Send a new code"}</button>
+      </form>
+    </>
+  );
+}
+
 function Code({ next, prev }: { next?: string; prev: State }) {
   const [state, act, busy] = useActionState(verifyMfa, prev);
   return (
     <form action={act}>
       <Problem state={state} />
       <input type="hidden" name="next" value={next ?? ""} />
-      <label className="label">6-digit code<input className="field text-center text-2xl tracking-[.3em]" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required autoFocus /></label>
+      <Digits />
       <button className="button mt-7 w-full" disabled={busy}>{busy ? "Checking…" : "Continue"}</button>
     </form>
   );

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { requireOwner, type Profile } from "@/lib/auth";
-import { resetMfa, setActive, setRole } from "./actions";
+import { emailReady } from "@/lib/email";
+import { resetApp, setActive, setRole } from "./actions";
 import { ActionButton, ConfirmButton, Fresh } from "../ui";
 import { secretDb } from "@/lib/supabase";
 import { InviteForm, NewLink } from "./invite";
@@ -17,7 +18,7 @@ export default async function Page() {
     <>
       <h1>People</h1>
       <p className="mt-2 max-w-xl text-soft">Who can sign in here. Editors manage content and leads. Owners also manage prices, settings, people and exports.</p>
-      {owners < 2 && <p className="mt-6 max-w-xl border-l-4 border-apricot bg-[#fff8f0] px-4 py-3">Add a second owner. If the only owner loses their phone, nobody else can let them back in.</p>}
+      {owners < 2 && <p className="mt-6 max-w-xl border-l-4 border-apricot bg-[#fff8f0] px-4 py-3">Add a second owner. If the only owner gets locked out, nobody else can let them back in.</p>}
       <ul className="mt-8 border-t border-line">
         {people.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 border-b border-line py-4">
@@ -27,7 +28,7 @@ export default async function Page() {
               <div className="flex flex-wrap gap-2">
                 {p.active && waiting.has(p.id) && <NewLink id={p.id} name={p.name} />}
                 {p.active && <ActionButton run={setRole.bind(null, p.id, p.role === "owner" ? "editor" : "owner")} label={`Make ${p.role === "owner" ? "editor" : "owner"}: ${p.name}`}>Make {p.role === "owner" ? "editor" : "owner"}</ActionButton>}
-                {p.active && <ConfirmButton run={resetMfa.bind(null, p.id)} title={`Reset ${p.name}’s second step?`} body="Only do this if you’ve spoken to them. They’ll set up a new authenticator app next time they sign in." yes="Reset it">Reset second step</ConfirmButton>}
+                {p.active && <ConfirmButton run={resetApp.bind(null, p.id)} title={`Remove ${p.name}’s authenticator app?`} body={`Only do this if you’ve spoken to them, for example because they lost their phone. ${emailReady() ? "They’ll sign in with an email code." : "They’ll set up a new app next time they sign in."}`} yes="Remove it">Remove authenticator</ConfirmButton>}
                 <ActionButton run={setActive.bind(null, p.id, !p.active)} label={`Switch ${p.active ? "off" : "on"}: ${p.name}`}>{p.active ? "Switch off" : "Switch on"}</ActionButton>
               </div>
             )}

@@ -14,7 +14,7 @@ export default async function PanelLayout({ children }: { children: React.ReactN
         <Nav owner={me.role === "owner"} />
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 border-t border-[#3a4c6b] px-5 py-3 text-base lg:mt-auto lg:block lg:py-5">
           <p className="mr-auto font-semibold">{me.name}<span className="font-normal text-[#c6d1e2]">, {me.role}</span></p>
-          <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href="/admin/new-password">Change password</Link>
+          <Link className="inline-flex min-h-11 items-center underline underline-offset-4" href="/admin/security">Password and sign-in</Link>
           <form action={logout} className="lg:block"><button className="min-h-11 cursor-pointer underline underline-offset-4">Sign out</button></form>
         </div>
       </header>

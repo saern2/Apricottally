@@ -8,7 +8,7 @@ export const metadata: Metadata = { title: "Choose a password" };
 export default async function Page() {
   const s = await getSession();
   if (!s?.profile?.active) redirect("/admin/login");
-  if (s.hasMfa && !s.passedMfa) redirect("/admin/mfa?next=password");
+  if (s.hasApp && !s.usedApp) redirect("/admin/mfa?by=app&next=password");
   return (
     <>
       <h1 className="mb-6">Choose a password</h1>

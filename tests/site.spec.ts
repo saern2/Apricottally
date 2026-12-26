@@ -1,6 +1,7 @@
 // The acceptance checks from the plan, done the way a person would do them. Run `npm run build` first.
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { spawn } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { createServer, type Server } from "node:http";
 import sharp from "sharp";
@@ -10,23 +11,38 @@ type Who = { id: string; email: string; name: string };
 let owner: Who, editor: Who;
 let admin: Page, editing: Page;
 const base = "http://localhost:3000";
-const secrets: Record<string, string> = {};
 
-async function enterCode(page: Page, key: string) {
-  await page.getByLabel("6-digit code").fill(code(key));
-  await page.getByRole("button", { name: "Continue" }).click();
-}
+const enterCode = (page: Page, key: string) => typeCode(page, code(key));
 async function firstSignIn(page: Page, who: Who) {
-  await page.goto(base + "/admin");
-  await page.getByLabel("Email").fill(who.email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("button", { name: "I have one" }).click();
-  await page.getByText("Can’t scan it?").click();
-  secrets[who.email] = (await page.locator("code").textContent())!;
-  await enterCode(page, secrets[who.email]);
+  await signInWith(page, who.email);
+  await typeCode(page, await emailed(who.email));
   await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
 }
+async function typeCode(page: Page, digits: string) {
+  await page.getByLabel("6-digit code").filter({ visible: true }).fill(digits); // The router keeps the last page, hidden.
+  await page.getByRole("button", { name: "Continue" }).click();
+}
+/** The newest thing emailed to someone: a sign-in code or a link. Each is read once. */
+async function emailed(to: string) {
+  await expect.poll(() => sent.some((m) => m.to[0] === to)).toBe(true);
+  const newest = sent.findLast((m) => m.to[0] === to)!;
+  for (let i = sent.length - 1; i >= 0; i--) if (sent[i].to[0] === to) sent.splice(i, 1);
+  return newest.text.match(/https?:\S+|\b\d{6}\b/)![0];
+}
+async function addApp(page: Page) {
+  await page.getByRole("button", { name: "I have one" }).click();
+  await page.getByText("Can’t scan it?").click();
+  const key = (await page.locator("code").textContent())!;
+  await enterCode(page, key);
+  return key;
+}
+const signInWith = async (page: Page, email: string, at = base) => {
+  await page.goto(at + "/admin/login");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/admin\/mfa/);
+};
 const visitor = async (browser: Browser, path = "/") => {
   const page = await (await browser.newContext()).newPage();
   await page.goto(base + path);
@@ -36,19 +52,6 @@ const save = async (page: Page) => {
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Saved");
 };
-async function mail(to: string) {
-  for (let i = 0; i < 30; i++) {
-    const { messages } = await (await fetch(`http://127.0.0.1:54324/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`)).json();
-    if (messages.length) {
-      const m = await (await fetch(`http://127.0.0.1:54324/api/v1/message/${messages[0].ID}`)).json();
-      await fetch("http://127.0.0.1:54324/api/v1/messages", { method: "DELETE", body: JSON.stringify({ IDs: [messages[0].ID] }) });
-      return (m.HTML as string).match(/href="([^"]+)"/)![1].replaceAll("&amp;", "&");
-    }
-    await new Promise((r) => setTimeout(r, 200));
-  }
-  throw new Error("No email arrived");
-}
-
 /** Stands in for the email service, so no real email is ever sent. */
 const sent: { to: string[]; subject: string; text: string }[] = [];
 let mailWorks = true, mailServer: Server;
@@ -472,10 +475,7 @@ test("someone can be invited, set a password, add a second step, and reset it la
   await page.getByLabel("New password").fill(password);
   await page.getByLabel("Same password again").fill(password);
   await page.getByRole("button", { name: "Save password" }).click();
-  await page.getByRole("button", { name: "I have one" }).click();
-  await page.getByText("Can’t scan it?").click();
-  const key = (await page.locator("code").textContent())!;
-  await enterCode(page, key);
+  await typeCode(page, await emailed(email));
   await expect(page.getByRole("heading", { name: "Hello, Nia" })).toBeVisible();
   await admin.reload();
   await expect(admin.getByRole("listitem").filter({ hasText: email })).not.toContainText("Hasn’t joined yet");
@@ -489,15 +489,109 @@ test("someone can be invited, set a password, add a second step, and reset it la
   await again.getByLabel("Email").fill(email);
   await again.getByRole("button", { name: "Send me a link" }).click();
   await expect(again.getByRole("status")).toContainText("a link is on its way");
-  await again.goto(await mail(email));
+  await again.goto(await emailed(email));
   await again.getByRole("button", { name: "Choose my password" }).click();
-  // Email alone isn't enough: the authenticator app is still needed.
-  await expect(again).toHaveURL(/\/admin\/mfa/);
+  await again.getByLabel("New password").fill(password + " 2");
+  await again.getByLabel("Same password again").fill(password + " 2");
+  await again.getByRole("button", { name: "Save password" }).click();
+  await typeCode(again, await emailed(email));
+  await expect(again.getByRole("heading", { name: "Hello, Nia" })).toBeVisible();
 
   await admin.getByRole("button", { name: "Switch off: Nia New" }).click();
   await expect(admin.getByRole("button", { name: "Switch on: Nia New" })).toBeVisible();
+  await again.goto(base + "/admin/leads");
+  await expect(again.getByText("This account is switched off")).toBeVisible();
+});
+
+test("the emailed code: wrong, replaced, late and right", async ({ browser }) => {
+  const who = await person("editor", "Cody Code");
+  const page = await visitor(browser);
+  mailWorks = false;
+  await signInWith(page, who.email);
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await expect(page.getByRole("alert").first()).toContainText("couldn’t be sent");
+  mailWorks = true;
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  await expect(page.getByText("We sent a 6-digit code")).toBeVisible();
+  const first = await emailed(who.email);
+  await page.getByRole("button", { name: "Send a new code" }).click();
+  await expect(page.getByText("Only the newest one works")).toBeVisible();
+  const second = await emailed(who.email);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/code.png` });
+  await typeCode(page, first === second ? "000000" : first);
+  await expect(page.getByText("That code didn’t work")).toBeVisible();
   await page.goto(base + "/admin/leads");
-  await expect(page.getByText("This account is switched off")).toBeVisible();
+  await expect(page).toHaveURL(/\/admin\/mfa/);
+  await typeCode(page, second);
+  await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
+});
+
+test("an authenticator app is optional, works as a backup, and guards the password", async ({ browser }) => {
+  const who = await person("editor", "Appy App");
+  const page = await visitor(browser);
+  await firstSignIn(page, who);
+  await page.getByRole("link", { name: "Password and sign-in" }).click();
+  const key = await addApp(page);
+  await expect(page.getByRole("button", { name: "Remove authenticator app" })).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/security.png`, fullPage: true });
+
+  // Signing in: the app instead of the email.
+  const other = await visitor(browser);
+  await signInWith(other, who.email);
+  await expect(other.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  await other.getByRole("link", { name: "Use your authenticator app instead" }).click();
+  await expect(other.getByRole("heading", { name: "Enter your app’s code" })).toBeVisible();
+  await enterCode(other, key);
+  await expect(other.getByRole("heading", { name: /Hello/ })).toBeVisible();
+
+  // Signing in by email code works too, but changing the password asks for the app.
+  const third = await visitor(browser);
+  await signInWith(third, who.email);
+  await typeCode(third, await emailed(who.email));
+  await expect(third.getByRole("heading", { name: /Hello/ })).toBeVisible();
+  await third.goto(base + "/admin/new-password");
+  await expect(third.getByRole("heading", { name: "Enter your app’s code" })).toBeVisible();
+
+  // A reset link can't get round the app either.
+  const reset = await visitor(browser, "/admin/forgot");
+  await reset.getByLabel("Email").fill(who.email);
+  await reset.getByRole("button", { name: "Send me a link" }).click();
+  await reset.goto(await emailed(who.email));
+  await reset.getByRole("button", { name: "Choose my password" }).click();
+  await expect(reset).toHaveURL(/\/admin\/mfa/);
+  for (const path of ["/admin/new-password", "/admin", "/admin/mfa"]) {
+    await reset.goto(base + path);
+    await expect(reset.getByRole("heading", { name: "Enter your app’s code" }), path).toBeVisible();
+    await expect(reset.getByText("Use an email code instead")).toHaveCount(0);
+  }
+
+  await page.getByRole("button", { name: "Remove authenticator app" }).click();
+  await page.getByRole("button", { name: "Remove it" }).click();
+  await expect(page.getByRole("button", { name: "I have one" })).toBeVisible(); // Still signed in, and can add one again.
+  expect((await secret().from("approved_apps").select("factor_id").eq("user_id", who.id)).data).toEqual([]);
+});
+
+test("without an email service, the authenticator app is the second step and nobody is locked out", async ({ browser }) => {
+  const at = "http://localhost:3001";
+  const server = spawn("npx", ["next", "start", "-p", "3001"], { env: { ...process.env, RESEND_API_KEY: "" }, detached: true, stdio: "ignore" });
+  try {
+    await expect.poll(() => fetch(at + "/api/health").then((r) => r.status, () => 0), { timeout: 20_000 }).toBe(200);
+    const who = await person("editor", "Olly Offline");
+    const page = await visitor(browser);
+    await signInWith(page, who.email, at);
+    const key = await addApp(page);
+    await expect(page.getByRole("heading", { name: /Hello/ })).toBeVisible();
+    await page.goto(at + "/admin/security");
+    await expect(page.getByText("This starts once the site’s email service is connected")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Remove authenticator app" })).toHaveCount(0);
+    const back = await visitor(browser);
+    await signInWith(back, who.email, at);
+    await expect(back.getByText("email code instead")).toHaveCount(0);
+    await enterCode(back, key);
+    await expect(back.getByRole("heading", { name: /Hello/ })).toBeVisible();
+  } finally {
+    process.kill(-server.pid!);
+  }
 });
 
 test("emptying a section removes it and its menu link", async ({ browser }) => {
@@ -525,9 +619,11 @@ test("every screen passes the accessibility scan and fits a small phone", async 
     await page.setViewportSize({ width: 1280, height: 900 });
   };
   const lead = (await secret().from("leads").select("id").limit(1).single()).data!.id;
-  for (const path of ["/admin", "/admin/leads", `/admin/leads/${lead}`, "/admin/content/team", "/admin/content/team/new", "/admin/content/pricing", "/admin/content/pricing/new", "/admin/settings", "/admin/people", "/admin/history"]) await check(admin, path);
+  for (const path of ["/admin", "/admin/leads", `/admin/leads/${lead}`, "/admin/content/team", "/admin/content/team/new", "/admin/content/pricing", "/admin/content/pricing/new", "/admin/settings", "/admin/people", "/admin/history", "/admin/security"]) await check(admin, path);
   const page = await visitor(browser);
   for (const path of [...publicPages, ...legal, "/resources", "/resources/month-end-checklist", "/nothing-here", "/admin/login", "/admin/forgot"]) await check(page, path);
+  await signInWith(page, editor.email);
+  await check(page, "/admin/mfa");
 });
 
 test("the opening scene plays, and visitors who can't or don't want to see it get the picture", async ({ browser }) => {

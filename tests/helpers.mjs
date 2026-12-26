@@ -20,8 +20,11 @@ export async function person(role, name = `Test ${role}`) {
   return { id: data.user.id, email, name };
 }
 
-/** Signs in with a password only, or with the second step as well. */
-export async function signIn(email, { mfa = true } = {}) {
+/**
+ * Signs in with a password only, or with the second step as well. An app added straight through Supabase,
+ * as a thief with the password could, is not approved.
+ */
+export async function signIn(email, { mfa = true, approved = true } = {}) {
   const db = anon();
   const { error } = await db.auth.signInWithPassword({ email, password });
   if (error) throw error;
@@ -29,6 +32,11 @@ export async function signIn(email, { mfa = true } = {}) {
     const { data } = await db.auth.mfa.enroll({ factorType: "totp" });
     const r = await db.auth.mfa.challengeAndVerify({ factorId: data.id, code: code(data.totp.secret) });
     if (r.error) throw r.error;
+    if (approved) {
+      const user_id = (await db.auth.getUser()).data.user.id;
+      const a = await secret().from("approved_apps").insert({ factor_id: data.id, user_id });
+      if (a.error) throw a.error;
+    }
   }
   return db;
 }

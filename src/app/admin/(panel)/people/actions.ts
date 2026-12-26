@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireOwner } from "@/lib/auth";
+import { removeApps } from "@/lib/codes";
 import { siteUrl } from "@/lib/email";
 import { secretDb } from "@/lib/supabase";
 
@@ -52,11 +53,8 @@ async function change(id: string, values: { role?: string; active?: boolean }): 
 export const setRole = async (id: string, role: string) => change(id, { role: role === "owner" ? "owner" : "editor" });
 export const setActive = async (id: string, active: boolean) => change(id, { active: active === true });
 
-export async function resetMfa(id: string): Promise<R | void> {
+export async function resetApp(id: string): Promise<R | void> {
   const { me } = await requireOwner();
-  if (id === me.id) return { error: "Ask another owner to reset yours." };
-  const mfa = secretDb().auth.admin.mfa;
-  const { data, error } = await mfa.listFactors({ userId: id });
-  if (error) return { error: "That didn’t work. Please try again." };
-  for (const f of data.factors) if ((await mfa.deleteFactor({ id: f.id, userId: id })).error) return { error: "That didn’t work. Please try again." };
+  if (id === me.id) return { error: "Ask another owner to remove yours." };
+  if (!(await removeApps(id))) return { error: "That didn’t work. Please try again." };
 }

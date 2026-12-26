@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { secretDb } from "./supabase";
 
 /** Addresses are stored scrambled, never as plain text. */
-const scramble = (s: string) => createHmac("sha256", process.env.SUPABASE_SECRET_KEY!).update(s).digest("hex").slice(0, 32);
+export const scramble = (s: string) => createHmac("sha256", process.env.SUPABASE_SECRET_KEY!).update(s).digest("hex").slice(0, 32);
 
 export async function visitorIp() {
   const h = await headers();

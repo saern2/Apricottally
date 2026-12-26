@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import { anon, person, secret, signIn } from "./helpers.mjs";
 
-const tables = ["team_members", "testimonials", "projects", "pricing_items", "faqs", "resources", "media", "profiles", "leads", "lead_events", "audit_log", "rate_limits", "site_settings"];
+const tables = ["team_members", "testimonials", "projects", "pricing_items", "faqs", "resources", "media", "profiles", "leads", "lead_events", "audit_log", "rate_limits", "site_settings", "sign_in_codes", "approved_apps"];
 let owner, editor, ownerDb, editorDb, passwordOnly, lead;
 
 before(async () => {
@@ -24,7 +24,7 @@ after(async () => {
 const denied = (r, what) => assert.ok(r.error || r.data?.length === 0, `${what} should be refused, got ${JSON.stringify(r.data)}`);
 
 test("a visitor can't read private tables or private columns", async () => {
-  for (const t of ["profiles", "leads", "lead_events", "audit_log", "rate_limits"]) denied(await anon().from(t).select("*"), t);
+  for (const t of ["profiles", "leads", "lead_events", "audit_log", "rate_limits", "sign_in_codes", "approved_apps"]) denied(await anon().from(t).select("*"), t);
   // These must fail outright: an empty list would only mean there is nothing to leak yet.
   for (const [t, column] of [["site_settings", "lead_email"], ["testimonials", "permission_file"], ["resources", "file_path"], ["team_members", "updated_by"]])
     assert.equal((await anon().from(t).select(column)).error?.code, "42501", `${t}.${column}`);
@@ -37,6 +37,8 @@ test("a visitor can't write anywhere", async () => {
     assert.ok((await anon().from(t).delete().not("created_at", "is", null)).error, `delete from ${t}`);
   }
   assert.ok((await anon().rpc("under_limit", { p_key: "x", p_max: 1, p_seconds: 1 })).error);
+  assert.ok((await anon().rpc("my_sign_in")).error);
+  assert.ok((await anon().rpc("check_code", { p_session: owner.id, p_user: owner.id, p_code: "x" })).error);
   assert.ok((await anon().rpc("reorder", { p_table: "faqs", p_ids: [] })).error);
 });
 
@@ -50,6 +52,60 @@ test("a password without the second step opens nothing", async () => {
   assert.deepEqual(own.data.map((p) => p.id), [owner.id], "only their own profile");
   denied(await passwordOnly.from("faqs").insert({ question: "q", answer: "a" }).select(), "write without MFA");
   assert.ok((await passwordOnly.storage.from("permissions").upload("x.pdf", new Blob(["%PDF-"]), { contentType: "application/pdf" })).error);
+});
+
+const claims = async (db) => (await db.auth.getClaims()).data.claims;
+const passed = async (db) => (await db.rpc("my_sign_in").single()).data.passed;
+
+test("a thief with the password can't add their own authenticator app and walk in", async () => {
+  const victim = await person("owner", "Victim");
+  const thief = await signIn(victim.email, { approved: false });
+  assert.equal((await claims(thief)).aal, "aal2", "Supabase itself is satisfied");
+  assert.equal(await passed(thief), false);
+  denied(await thief.from("leads").select("*"), "leads");
+  denied(await thief.from("faqs").insert({ question: "q", answer: "a" }).select(), "write");
+  for (const t of ["approved_apps", "sign_in_codes"]) {
+    denied(await thief.from(t).insert({ user_id: victim.id }).select(), `insert into ${t}`);
+    denied(await thief.from(t).select("*"), t);
+  }
+  assert.ok((await thief.rpc("check_code", { p_session: (await claims(thief)).session_id, p_user: victim.id, p_code: "x" })).error);
+  await secret().auth.admin.deleteUser(victim.id);
+});
+
+test("an email code opens one sign-in, once, within ten minutes and five tries", async () => {
+  const who = await person("editor", "Coded");
+  const [a, b] = [await signIn(who.email, { mfa: false }), await signIn(who.email, { mfa: false })];
+  const session = (await claims(a)).session_id;
+  const give = (extra = {}) => secret().from("sign_in_codes").upsert({ session_id: session, user_id: who.id, code: "right", tries: 0, expires_at: new Date(Date.now() + 60_000).toISOString(), ...extra });
+  const check = async (p_code) => (await secret().rpc("check_code", { p_session: session, p_user: who.id, p_code })).data;
+  await give({ expires_at: new Date(Date.now() - 1000).toISOString() });
+  assert.equal(await check("right"), false, "expired");
+  await give();
+  const guesses = await Promise.all(Array.from({ length: 8 }, () => check("wrong")));
+  assert.ok(guesses.every((g) => g === false));
+  assert.equal(await check("right"), false, "too many tries");
+  await give();
+  assert.equal(await passed(a), false);
+  assert.equal(await check("right"), true);
+  assert.equal(await check("right"), false, "used");
+  assert.equal(await passed(a), true);
+  assert.equal(await passed(b), false, "the other sign-in is still closed");
+  assert.equal((await a.from("leads").select("id").eq("id", lead.id)).data.length, 1);
+  denied(await b.from("leads").select("*"), "leads in the other sign-in");
+  await secret().auth.admin.deleteUser(who.id);
+});
+
+test("a reset link and an email code aren't enough once someone has an authenticator app", async () => {
+  const who = await person("editor", "Careful");
+  await signIn(who.email);
+  const { data } = await secret().auth.admin.generateLink({ type: "recovery", email: who.email });
+  const db = anon();
+  assert.equal((await db.auth.verifyOtp({ type: "recovery", token_hash: data.properties.hashed_token })).error, null);
+  await secret().from("sign_in_codes").insert({ session_id: (await claims(db)).session_id, user_id: who.id, expires_at: new Date().toISOString(), passed_at: new Date().toISOString() });
+  assert.equal(await passed(db), false);
+  denied(await db.from("leads").select("*"), "leads");
+  assert.ok((await db.auth.updateUser({ password: "another password 123" })).error, "password change");
+  await secret().auth.admin.deleteUser(who.id);
 });
 
 test("an editor manages content but not prices, settings, people, history or lead deletion", async () => {
